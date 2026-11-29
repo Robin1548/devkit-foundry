@@ -17,6 +17,15 @@
     "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
   }
   </script>
+  <link rel="canonical" href="https://tools.robinapi.top/tools/ai-token-cost-calculator.html" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="DevKit Foundry" />
+  <meta property="og:title" content="LLM API Token &amp; Cost Calculator — DevKit Foundry" />
+  <meta property="og:description" content="Estimate monthly API spend, context caching savings, and compare GPT, Claude, Gemini, and DeepSeek pricing side-by-side." />
+  <meta property="og:url" content="https://tools.robinapi.top/tools/ai-token-cost-calculator.html" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="LLM API Token &amp; Cost Calculator — DevKit Foundry" />
+  <meta name="twitter:description" content="Estimate monthly API spend, context caching savings, and compare GPT, Claude, Gemini, and DeepSeek pricing side-by-side." />
 </head>
 <body>
   <header id="site-header" class="topbar"></header>
@@ -60,7 +69,10 @@
     </section>
 
     <section class="panel">
-      <h2 style="margin:0 0 12px;font-size:16px">Side-by-Side Model Breakdown (USD / 30 days)</h2>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;flex-wrap:wrap">
+        <h2 style="margin:0;font-size:16px">Side-by-Side Model Breakdown (USD / 30 days)</h2>
+        <button id="copy-md" class="btn" type="button">Copy Markdown Table</button>
+      </div>
       <div style="overflow-x:auto">
         <table style="width:100%;border-collapse:collapse;font-size:13.5px" class="mono">
           <thead>
@@ -109,6 +121,8 @@
     const cacheEl = document.getElementById("cache-rate");
     const rowsEl = document.getElementById("model-rows");
     const resEl = document.getElementById("results");
+    const copyMdBtn = document.getElementById("copy-md");
+    let latestMarkdown = "";
 
     function estimateTokens(str) {
       let cjk = 0, other = 0;
@@ -158,6 +172,16 @@
           <td style="padding:10px 8px;font-weight:600">${fmtUsd(c.monthly)}</td>
         </tr>
       `).join("");
+
+      latestMarkdown = [
+        `| Model | In / 1M | Out / 1M | Per Req | Monthly (30d) |`,
+        `| --- | ---: | ---: | ---: | ---: |`,
+        ...computed.map(c => `| ${c.name} | $${c.inPrice.toFixed(2)} | $${c.outPrice.toFixed(2)} | ${fmtUsd(c.perReq)} | ${fmtUsd(c.monthly)} |`)
+      ].join("\n");
+    }
+
+    if (copyMdBtn) {
+      copyMdBtn.addEventListener("click", () => window.DFCopy(latestMarkdown, copyMdBtn));
     }
 
     sampleEl.addEventListener("input", () => {

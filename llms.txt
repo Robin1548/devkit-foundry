@@ -1,0 +1,20 @@
+# DevKit Foundry
+> Fast, private, zero-upload browser tools for developers & AI builders.
+> Base URL: https://tools.robinapi.top
+> Companion Pay-Per-Call Agent API (x402 Base USDC): https://api.robinapi.top/llms.txt
+
+## Free Client-Side Developer & AI Tools
+- [LLM API Token & Cost Calculator](https://tools.robinapi.top/tools/ai-token-cost-calculator.html) (AI): Estimate monthly API spend, context caching savings, and compare GPT, Claude, Gemini, and DeepSeek pricing side-by-side.
+- [Cron Expression Builder & Next-Run Simulator](https://tools.robinapi.top/tools/cron-expression-builder.html) (DevOps): Build, validate, and translate 5-field cron schedules into plain English with instant preview of upcoming UTC & local runs.
+- [JSON ↔ YAML ↔ .env Instant Converter](https://tools.robinapi.top/tools/json-yaml-toml-converter.html) (Data): Format, minify, validate, and convert between JSON, YAML, and flat .env variables completely offline in your browser.
+- [JWT Decoder, Claims Inspector & Expiry Checker](https://tools.robinapi.top/tools/jwt-decoder-inspector.html) (Security): Decode JSON Web Token headers and payloads offline, inspect exp/iat timestamps in local time, and flag weak algorithms.
+- [Live JavaScript Regex Tester & Match Extractor](https://tools.robinapi.top/tools/regex-tester-explainer.html) (DevOps): Test regular expressions in real time with highlighted capture groups, flag toggles, and one-click code snippet export.
+- [LLM Context Window & RAG Chunking Calculator](https://tools.robinapi.top/tools/llm-context-window-budget.html) (AI): Plan chunk size, overlap, top-K retrieval counts, and system prompt budgets for 128K to 1M context window models.
+- [Base64, Base64URL, Hex & URL-Safe Encoder/Decoder](https://tools.robinapi.top/tools/base64-url-hex-encoder.html) (Data): Encode and decode UTF-8 text or binary files between Base64, Base64URL, Hex, and URI encoding with zero uploads.
+- [Linux chmod Octal & Symbolic Permission Calculator](https://tools.robinapi.top/tools/chmod-permission-calculator.html) (DevOps): Interactive UNIX file permission matrix converting rwx checkboxes to octal chmod commands (e.g. 755, 644, 600).
+- [cURL Request Builder & Fetch/Python Code Generator](https://tools.robinapi.top/tools/http-status-and-curl-builder.html) (API): Build HTTP API requests visually and export ready-to-run cURL, JavaScript fetch, and Python requests snippets.
+- [EVM Wei, Gwei, ETH & 6-Decimal USDC Unit Converter](https://tools.robinapi.top/tools/evm-wei-gwei-usdc-converter.html) (Web3): Convert instantly between Wei, Gwei, ETH, and 6-decimal ERC-20 token units like USDC/USDT with BigInt precision.
+- [Solidity Function Selector & Event Topic0 Calculator](https://tools.robinapi.top/tools/solidity-function-selector-calc.html) (Web3): Compute 4-byte EVM function selectors and 32-byte event topic0 hashes from Solidity signatures directly in your browser.
+- [Docker Run ↔ Docker Compose Converter](https://tools.robinapi.top/tools/docker-compose-to-run.html) (DevOps): Convert docker run CLI commands into clean docker-compose.yml manifests instantly in your browser.
+- [SQL Query Formatter & Keyword Uppercase Beautifier](https://tools.robinapi.top/tools/sql-formatter-and-diff.html) (Data): Format messy SQL queries cleanly with indentation, keyword normalization, and instant clipboard copy.
+- [OpenAPI JSON to MCP Tool Schema Converter](https://tools.robinapi.top/tools/openapi-to-mcp-tool-generator.html) (AI): Paste an OpenAPI 3.x path or schema and generate Model Context Protocol (MCP) tools/list JSON definitions instantly.

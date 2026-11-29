@@ -34,6 +34,7 @@
           </a>
           <div class="nav-actions">
             <a class="btn" href="${depth}/index.html">All Tools</a>
+            <a class="btn" href="https://api.robinapi.top" target="_blank" rel="noopener">Agent API</a>
             <button id="theme-toggle" class="btn" type="button" aria-label="Toggle theme">${initial === "dark" ? "Light" : "Dark"}</button>
           </div>
         </div>`;
@@ -78,6 +79,47 @@
       });
     }
 
+    if (depth === "..") {
+      try {
+        const mRes = await fetch("../tools-manifest.json");
+        if (mRes.ok) {
+          const mData = await mRes.json();
+          const allTools = Array.isArray(mData.tools) ? mData.tools : [];
+          const curSlug = (location.pathname.split("/").pop() || "").replace(/\.html$/i, "");
+          const cur = allTools.find(t => t.slug === curSlug);
+          const curTags = new Set(cur?.tags || []);
+          const related = allTools
+            .filter(t => t.slug !== curSlug)
+            .map(t => {
+              let score = t.category === cur?.category ? 2 : 0;
+              for (const tag of t.tags || []) if (curTags.has(tag)) score += 1;
+              return { tool: t, score };
+            })
+            .sort((a, b) => b.score - a.score)
+            .slice(0, 4)
+            .map(x => x.tool);
+
+          if (related.length && affSlot && !document.getElementById("related-tools")) {
+            const relSec = document.createElement("section");
+            relSec.id = "related-tools";
+            relSec.className = "related-tools";
+            relSec.innerHTML = `
+              <h2 class="related-heading">Related Offline Tools</h2>
+              <div class="grid">
+                ${related.map(t => `
+                  <a class="card" href="./${t.slug}.html">
+                    <span class="badge">${t.category}</span>
+                    <h3>${t.title}</h3>
+                    <p>${t.description}</p>
+                  </a>
+                `).join("")}
+              </div>`;
+            affSlot.parentNode.insertBefore(relSec, affSlot);
+          }
+        }
+      } catch (_) {}
+    }
+
     const footer = document.getElementById("site-footer");
     if (footer) {
       footer.innerHTML = `
@@ -85,6 +127,8 @@
           <span>© ${new Date().getFullYear()} ${cfg.siteName} · 100% client-side, zero data leaves your browser.</span>
           <span style="display:inline-flex;gap:14px;align-items:center">
             <button id="tip-usdc" class="chip" type="button" style="min-height:26px;font-size:11.5px" title="Copy Base / Arbitrum / Ethereum USDC tip address">Tip USDC (Base/ETH)</button>
+            <a href="https://api.robinapi.top" target="_blank" rel="noopener">x402 API</a>
+            <a href="${depth}/llms.txt">llms.txt</a>
             <a href="${depth}/sitemap.xml">Sitemap</a>
           </span>
         </div>`;

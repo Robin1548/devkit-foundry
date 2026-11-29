@@ -5,6 +5,24 @@
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>DevKit Foundry — Free Client-Side Developer &amp; AI Tools</title>
   <meta name="description" content="Fast, private, zero-upload browser tools for AI builders and developers: LLM token cost calculators, Cron builders, JSON/YAML/TOML converters and more." />
+  <link rel="canonical" href="https://tools.robinapi.top/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="DevKit Foundry" />
+  <meta property="og:title" content="DevKit Foundry — Free Client-Side Developer &amp; AI Tools" />
+  <meta property="og:description" content="Fast, private, zero-upload browser tools for AI builders and developers: LLM token cost calculators, Cron builders, JSON/YAML/TOML converters, Web3 utilities and more." />
+  <meta property="og:url" content="https://tools.robinapi.top/" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="DevKit Foundry — Free Client-Side Developer &amp; AI Tools" />
+  <meta name="twitter:description" content="Fast, private, zero-upload browser tools for AI builders and developers." />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    "name": "DevKit Foundry",
+    "url": "https://tools.robinapi.top/",
+    "description": "Fast, private, zero-upload browser tools for developers and AI builders."
+  }
+  </script>
   <link rel="stylesheet" href="./assets/style.css" />
   <script defer src="./assets/shared.js"></script>
 </head>
@@ -20,7 +38,80 @@
       </div>
     </section>
 
-    <section id="tools-grid" class="grid" aria-live="polite"></section>
+    <section id="tools-grid" class="grid" aria-live="polite">
+      <!-- STATIC_TOOLS_START -->
+      <a class="card" href="./tools/ai-token-cost-calculator.html">
+        <span class="badge">AI</span>
+        <h2>LLM API Token &amp; Cost Calculator</h2>
+        <p>Estimate monthly API spend, context caching savings, and compare GPT, Claude, Gemini, and DeepSeek pricing side-by-side.</p>
+      </a>
+      <a class="card" href="./tools/cron-expression-builder.html">
+        <span class="badge">DevOps</span>
+        <h2>Cron Expression Builder &amp; Next-Run Simulator</h2>
+        <p>Build, validate, and translate 5-field cron schedules into plain English with instant preview of upcoming UTC &amp; local runs.</p>
+      </a>
+      <a class="card" href="./tools/json-yaml-toml-converter.html">
+        <span class="badge">Data</span>
+        <h2>JSON ↔ YAML ↔ .env Instant Converter</h2>
+        <p>Format, minify, validate, and convert between JSON, YAML, and flat .env variables completely offline in your browser.</p>
+      </a>
+      <a class="card" href="./tools/jwt-decoder-inspector.html">
+        <span class="badge">Security</span>
+        <h2>JWT Decoder, Claims Inspector &amp; Expiry Checker</h2>
+        <p>Decode JSON Web Token headers and payloads offline, inspect exp/iat timestamps in local time, and flag weak algorithms.</p>
+      </a>
+      <a class="card" href="./tools/regex-tester-explainer.html">
+        <span class="badge">DevOps</span>
+        <h2>Live JavaScript Regex Tester &amp; Match Extractor</h2>
+        <p>Test regular expressions in real time with highlighted capture groups, flag toggles, and one-click code snippet export.</p>
+      </a>
+      <a class="card" href="./tools/llm-context-window-budget.html">
+        <span class="badge">AI</span>
+        <h2>LLM Context Window &amp; RAG Chunking Calculator</h2>
+        <p>Plan chunk size, overlap, top-K retrieval counts, and system prompt budgets for 128K to 1M context window models.</p>
+      </a>
+      <a class="card" href="./tools/base64-url-hex-encoder.html">
+        <span class="badge">Data</span>
+        <h2>Base64, Base64URL, Hex &amp; URL-Safe Encoder/Decoder</h2>
+        <p>Encode and decode UTF-8 text or binary files between Base64, Base64URL, Hex, and URI encoding with zero uploads.</p>
+      </a>
+      <a class="card" href="./tools/chmod-permission-calculator.html">
+        <span class="badge">DevOps</span>
+        <h2>Linux chmod Octal &amp; Symbolic Permission Calculator</h2>
+        <p>Interactive UNIX file permission matrix converting rwx checkboxes to octal chmod commands (e.g. 755, 644, 600).</p>
+      </a>
+      <a class="card" href="./tools/http-status-and-curl-builder.html">
+        <span class="badge">API</span>
+        <h2>cURL Request Builder &amp; Fetch/Python Code Generator</h2>
+        <p>Build HTTP API requests visually and export ready-to-run cURL, JavaScript fetch, and Python requests snippets.</p>
+      </a>
+      <a class="card" href="./tools/evm-wei-gwei-usdc-converter.html">
+        <span class="badge">Web3</span>
+        <h2>EVM Wei, Gwei, ETH &amp; 6-Decimal USDC Unit Converter</h2>
+        <p>Convert instantly between Wei, Gwei, ETH, and 6-decimal ERC-20 token units like USDC/USDT with BigInt precision.</p>
+      </a>
+      <a class="card" href="./tools/solidity-function-selector-calc.html">
+        <span class="badge">Web3</span>
+        <h2>Solidity Function Selector &amp; Event Topic0 Calculator</h2>
+        <p>Compute 4-byte EVM function selectors and 32-byte event topic0 hashes from Solidity signatures directly in your browser.</p>
+      </a>
+      <a class="card" href="./tools/docker-compose-to-run.html">
+        <span class="badge">DevOps</span>
+        <h2>Docker Run ↔ Docker Compose Converter</h2>
+        <p>Convert docker run CLI commands into clean docker-compose.yml manifests instantly in your browser.</p>
+      </a>
+      <a class="card" href="./tools/sql-formatter-and-diff.html">
+        <span class="badge">Data</span>
+        <h2>SQL Query Formatter &amp; Keyword Uppercase Beautifier</h2>
+        <p>Format messy SQL queries cleanly with indentation, keyword normalization, and instant clipboard copy.</p>
+      </a>
+      <a class="card" href="./tools/openapi-to-mcp-tool-generator.html">
+        <span class="badge">AI</span>
+        <h2>OpenAPI JSON to MCP Tool Schema Converter</h2>
+        <p>Paste an OpenAPI 3.x path or schema and generate Model Context Protocol (MCP) tools/list JSON definitions instantly.</p>
+      </a>
+      <!-- STATIC_TOOLS_END -->
+    </section>
 
     <section id="affiliate-slot" class="affiliate-slot" data-tags="ai,dev,web"></section>
   </main>

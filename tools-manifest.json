@@ -545,6 +545,19 @@
         "dev"
       ],
       "createdAt": "2026-11-29"
+    },
+    {
+      "slug": "gitignore-dockerignore-builder",
+      "title": ".gitignore & .dockerignore Template Composer",
+      "description": "Combine clean ignore rules for Node, Python, Go, Rust, Solidity/Foundry, and IDE files into one copy-ready file.",
+      "category": "DevOps",
+      "tags": [
+        "git",
+        "docker",
+        "devops",
+        "dev"
+      ],
+      "createdAt": "2026-11-29"
     }
   ]
 }

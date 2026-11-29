@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>.gitignore &amp; .dockerignore Template Composer — DevKit Foundry</title>
+  <meta name="description" content="Combine clean ignore rules for Node, Python, Go, Rust, Solidity/Foundry, and IDE files into one copy-ready .gitignore or .dockerignore file." />
+  <link rel="stylesheet" href="../assets/style.css" />
+  <script defer src="../assets/shared.js"></script>
+  <link rel="canonical" href="https://tools.robinapi.top/tools/gitignore-dockerignore-builder.html" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="DevKit Foundry" />
+  <meta property="og:title" content=".gitignore &amp; .dockerignore Template Composer — DevKit Foundry" />
+  <meta property="og:description" content="Pick your stacks, merge curated ignore rules, dedupe automatically, and copy a clean .gitignore or .dockerignore in one click." />
+  <meta property="og:url" content="https://tools.robinapi.top/tools/gitignore-dockerignore-builder.html" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content=".gitignore &amp; .dockerignore Template Composer — DevKit Foundry" />
+  <meta name="twitter:description" content="Pick your stacks, merge curated ignore rules, dedupe automatically, and copy a clean .gitignore or .dockerignore in one click." />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": ".gitignore & .dockerignore Template Composer",
+    "description": "Combine clean ignore rules for Node, Python, Go, Rust, Solidity/Foundry, and IDE files into one copy-ready .gitignore or .dockerignore file.",
+    "url": "https://tools.robinapi.top/tools/gitignore-dockerignore-builder.html",
+    "applicationCategory": "DeveloperApplication",
+    "operatingSystem": "Any",
+    "isAccessibleForFree": true,
+    "browserRequirements": "Requires JavaScript",
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+  }
+  </script>
+  <style>
+    .stack-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(158px, 1fr)); gap: 8px; margin-top: 6px; }
+    .stack {
+      display: flex; align-items: center; gap: 9px; padding: 9px 11px;
+      border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2);
+      font-size: 13px; color: var(--text-2); cursor: pointer;
+      transition: background .16s var(--ease), border-color .16s var(--ease), color .16s var(--ease);
+    }
+    .stack:hover { border-color: var(--border-strong); }
+    .stack:has(input:checked) { border-color: var(--border-strong); background: var(--surface-3); color: var(--text); }
+    .stack input { accent-color: var(--text); width: 15px; height: 15px; margin: 0; cursor: pointer; flex: none; }
+    .stack small { display: block; font-family: var(--font-mono); font-size: 10.5px; color: var(--text-3); line-height: 1.4; }
+    .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+    .seg button {
+      border: 0; border-radius: 0; background: var(--surface); color: var(--text-2);
+      min-height: 34px; padding: 0 15px; font-size: 12.5px; font-family: var(--font-mono); cursor: pointer;
+      transition: background .16s var(--ease), color .16s var(--ease);
+    }
+    .seg button.active { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+    .opt-row { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 4px; }
+    .opt { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; color: var(--text-2); cursor: pointer; }
+    .opt input { accent-color: var(--text); width: 14px; height: 14px; margin: 0; cursor: pointer; }
+    #output { min-height: 430px; resize: vertical; font-size: 12.5px; line-height: 1.65; white-space: pre; overflow: auto; }
+    .out-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; }
+    .warn-list { margin: 10px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+    .warn-list li { font-size: 12.5px; color: var(--warn); font-family: var(--font-mono); }
+    .hintline { font-size: 12px; color: var(--text-3); margin: 6px 0 0; }
+    @media (max-width: 720px) { #output { min-height: 300px; } }
+  </style>
+</head>
+<body>
+  <header id="site-header" class="topbar"></header>
+  <main class="container">
+    <section class="hero">
+      <span class="badge">DevOps · Repo Hygiene</span>
+      <h1>.gitignore &amp; .dockerignore Template Composer</h1>
+      <p>Combine clean ignore rules for Node, Python, Go, Rust, Solidity/Foundry, and IDE files into one copy-ready file. Everything runs in your browser.</p>
+    </section>
+
+    <section class="panel">
+      <div class="split">
+        <div>
+          <label class="label">Target file</label>
+          <div class="seg" id="mode-seg">
+            <button type="button" data-mode="git" class="active">.gitignore</button>
+            <button type="button" data-mode="docker">.dockerignore</button>
+          </div>
+          <p class="hintline" id="mode-hint">Version-control ignores. Negation rules like <span class="mono">!.env.example</span> stay ordered last.</p>
+
+          <label class="label" style="margin-top:18px">Stacks &amp; groups</label>
+          <div class="stack-grid" id="stack-grid"></div>
+
+          <label class="label" style="margin-top:18px" for="custom">Custom rules (one pattern per line, # for comments)</label>
+          <textarea id="custom" class="mono" rows="6" spellcheck="false"># Project specific overrides
+*.local.json
+!important-keep.local.json
+screenshots/</textarea>
+
+          <label class="label" style="margin-top:16px">Formatting</label>
+          <div class="opt-row">
+            <label class="opt"><input type="checkbox" id="opt-headers" checked /> Section headers</label>
+            <label class="opt"><input type="checkbox" id="opt-blank" checked /> Blank line between sections</label>
+            <label class="opt"><input type="checkbox" id="opt-sort" /> Sort rules A–Z</label>
+            <label class="opt"><input type="checkbox" id="opt-nl" checked /> Trailing newline</label>
+          </div>
+        </div>
+
+        <div>
+          <div class="out-head">
+            <label class="label" for="output" style="margin:0">Preview <span class="mono" id="file-name" style="color:var(--text-3)">.gitignore</span></label>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button id="copy-out" class="btn btn-primary" type="button">Copy</button>
+              <button id="dl-out" class="btn" type="button">Download</button>
+            </div>
+          </div>
+          <textarea id="output" class="mono" readonly spellcheck="false" aria-label="Generated ignore file"></textarea>
+
+          <div class="stat-grid">
+            <div class="stat"><div class="stat-label">Rules</div><div class="stat-value" id="st-rules">0</div></div>
+            <div class="stat"><div class="stat-label">Sections</div><div class="stat-value" id="st-sections">0</div></div>
+            <div class="stat"><div class="stat-label">Size</div><div class="stat-value" id="st-size">0 B</div></div>
+            <div class="stat"><div class="stat-label">Dupes removed</div><div class="stat-value" id="st-dupes">0</div></div>
+          </div>
+          <ul class="warn-list" id="warnings"></ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="affiliate-slot" class="affiliate-slot" data-tags="git,docker,devops,dev"></section>
+
+    <section class="faq">
+      <details open>
+        <summary>Does the order of ignore rules matter?</summary>
+        <p>Yes. Later patterns win, and a negation such as <span class="mono">!.env.example</span> only re-includes a file that an earlier rule ignored. This composer keeps negations at the end of their section and warns you when a negation has no earlier rule to override.</p>
+      </details>
+      <details>
+        <summary>Should .gitignore and .dockerignore use the same rules?</summary>
+        <p>Not exactly. A <span class="mono">.dockerignore</span> should also drop <span class="mono">.git</span>, CI configs, docs, tests, and lockfile noise to shrink the build context, while a <span class="mono">.gitignore</span> must never hide files the build depends on. Switch the target above and the rule sets adapt.</p>
+      </details>
+    </section>
+  </main>
+  <footer id="site-footer"></footer>
+
+  <script>
+    const GROUPS = [
+      { id: "node", label: "Node.js / JS", hint: "npm · yarn · pnpm",
+        git: ["node_modules/", ".pnpm-store/", ".yarn/cache", ".yarn/unplugged", "npm-debug.log*", "yarn-debug.log*", "yarn-error.log*", "pnpm-debug.log*", "coverage/", ".nyc_output/", "dist/", "build/", ".next/", ".nuxt/", ".turbo/", ".vercel/", "*.tsbuildinfo"],
+        docker: ["node_modules", ".pnpm-store", ".yarn/cache", "npm-debug.log*", "yarn-error.log*", "coverage", ".nyc_output", "dist", "build", ".next", ".nuxt", ".turbo", ".vercel", "*.tsbuildinfo"] },
+      { id: "python", label: "Python", hint: "pip · pytest · mypy",
+        git: ["__pycache__/", "*.py[cod]", "*$py.class", "*.so", ".venv/", "venv/", "env/", "build/", "dist/", "*.egg-info/", ".eggs/", ".pytest_cache/", ".mypy_cache/", ".ruff_cache/", ".coverage", "htmlcov/", ".tox/", ".ipynb_checkpoints/"],
+        docker: ["__pycache__", "*.py[cod]", ".venv", "venv", "env", "build", "dist", "*.egg-info", ".eggs", ".pytest_cache", ".mypy_cache", ".ruff_cache", ".coverage", "htmlcov", ".tox", ".ipynb_checkpoints"] },
+      { id: "go", label: "Go", hint: "go build · test",
+        git: ["*.exe", "*.exe~", "*.dll", "*.dylib", "*.test", "*.out", "bin/", "dist/", "coverage.out", "*.prof", ".cache/"],
+        docker: ["*.exe", "*.dll", "*.dylib", "*.test", "*.out", "bin", "dist", "coverage.out", "*.prof", ".cache"] },
+      { id: "rust", label: "Rust", hint: "cargo · target",
+        git: ["/target/", "**/*.rs.bk", "*.pdb", "*.profraw", "*.profdata", "lcov.info"],
+        docker: ["target", "**/*.rs.bk", "*.pdb", "*.profraw", "lcov.info"] },
+      { id: "foundry", label: "Solidity / Foundry", hint: "forge · anvil",
+        git: ["out/", "cache/", "broadcast/", "forge-cache/", "coverage/", "lcov.info", "*.gas-snapshot.tmp"],
+        docker: ["out", "cache", "broadcast", "forge-cache", "coverage", "lcov.info"] },
+      { id: "ide", label: "IDE / Editor", hint: "VS Code · JetBrains",
+        git: [".vscode/", ".idea/", "*.iml", "*.swp", "*.swo", "*~", ".history/", ".fleet/"],
+        docker: [".vscode", ".idea", "*.iml", "*.swp", "*.swo"] },
+      { id: "os", label: "OS junk", hint: "macOS · Windows · Linux",
+        git: [".DS_Store", ".AppleDouble", ".LSOverride", "Thumbs.db", "ehthumbs.db", "Desktop.ini", "$RECYCLE.BIN/", "*.stackdump"],
+        docker: [".DS_Store", ".AppleDouble", "Thumbs.db", "ehthumbs.db", "Desktop.ini", "$RECYCLE.BIN"] },
+      { id: "logs", label: "Logs & temp", hint: "artifacts · scratch",
+        git: ["*.log", "logs/", "tmp/", "temp/", "*.tmp", "*.bak", "*.orig", "*.rej", ".cache/"],
+        docker: ["*.log", "logs", "tmp", "temp", "*.tmp", "*.bak", "*.orig", "*.rej", ".cache"] },
+      { id: "secrets", label: "Secrets & env", hint: "keys · .env files",
+        git: [".env", ".env.*", "!.env.example", "*.pem", "*.key", "*.p12", "*.keystore", "secrets/"],
+        docker: [".env", ".env.*", "!.env.example", "*.pem", "*.key", "*.p12", "*.keystore", "secrets"] },
+      { id: "docker", label: "Docker context", hint: "smaller image builds",
+        git: [],
+        docker: [".git", ".gitignore", ".github", ".gitattributes", "Dockerfile", ".dockerignore", "docker-compose*.yml", "*.md", "LICENSE", ".editorconfig", "tests"] }
+    ];
+
+    const state = { mode: "git", on: new Set(["node", "python", "ide", "os", "logs", "secrets", "docker"]) };
+
+    const $ = id => document.getElementById(id);
+    const outEl = $("output");
+    const gridEl = $("stack-grid");
+    const warnEl = $("warnings");
+
+    gridEl.innerHTML = GROUPS.map(g => `
+      <label class="stack" for="g-${g.id}">
+        <input type="checkbox" id="g-${g.id}" data-group="${g.id}" ${state.on.has(g.id) ? "checked" : ""} />
+        <span>${g.label}<small>${g.hint}</small></span>
+      </label>`).join("");
+
+    gridEl.querySelectorAll("input[data-group]").forEach(cb => {
+      cb.addEventListener("change", () => {
+        if (cb.checked) state.on.add(cb.dataset.group);
+        else state.on.delete(cb.dataset.group);
+        evaluate();
+      });
+    });
+
+    $("mode-seg").querySelectorAll("button").forEach(btn => {
+      btn.addEventListener("click", () => {
+        state.mode = btn.dataset.mode;
+        $("mode-seg").querySelectorAll("button").forEach(b => b.classList.toggle("active", b === btn));
+        $("file-name").textContent = state.mode === "docker" ? ".dockerignore" : ".gitignore";
+        $("mode-hint").innerHTML = state.mode === "docker"
+          ? 'Docker build-context ignores: also drops <span class="mono">.git</span>, docs and tests to keep images small.'
+          : 'Version-control ignores. Negation rules like <span class="mono">!.env.example</span> stay ordered last.';
+        evaluate();
+      });
+    });
+
+    function sortEntries(entries) {
+      if (entries.some(e => e.comment)) return entries;
+      const neg = entries.filter(e => e.raw.startsWith("!"));
+      const pos = entries.filter(e => !e.raw.startsWith("!")).sort((a, b) => a.raw.localeCompare(b.raw, "en"));
+      return pos.concat(neg);
+    }
+
+    function human(bytes) {
+      return bytes < 1024 ? bytes + " B" : (bytes / 1024).toFixed(1) + " KB";
+    }
+
+    function evaluate() {
+      const mode = state.mode;
+      const sections = [];
+      const seen = new Set();
+      const labels = [];
+      let dupes = 0;
+
+      for (const g of GROUPS) {
+        if (!state.on.has(g.id)) continue;
+        const src = (mode === "docker" ? g.docker : g.git) || [];
+        if (!src.length) continue;
+        const entries = [];
+        for (const rule of src) {
+          if (seen.has(rule)) { dupes++; continue; }
+          seen.add(rule);
+          entries.push({ raw: rule, comment: false });
+        }
+        if (entries.length) { sections.push({ title: g.label, entries, sortable: true }); labels.push(g.label); }
+      }
+
+      const customEntries = [];
+      for (const line of $("custom").value.split("\n").map(s => s.trim()).filter(Boolean)) {
+        if (line.startsWith("#")) { customEntries.push({ raw: line, comment: true }); continue; }
+        if (seen.has(line)) { dupes++; continue; }
+        seen.add(line);
+        customEntries.push({ raw: line, comment: false });
+      }
+      if (customEntries.length) sections.push({ title: "Project specific", entries: customEntries, sortable: false });
+
+      const doHeaders = $("opt-headers").checked;
+      const doBlank = $("opt-blank").checked;
+      const doSort = $("opt-sort").checked;
+      const lines = [];
+
+      if (doHeaders) {
+        lines.push(`# ${mode === "docker" ? ".dockerignore" : ".gitignore"} — generated with DevKit Foundry`);
+        lines.push(`# Stacks: ${labels.length ? labels.join(", ") : "none"}`);
+        lines.push("");
+      }
+
+      sections.forEach((section, si) => {
+        const entries = doSort && section.sortable ? sortEntries(section.entries) : section.entries;
+        if (doHeaders && !(entries[0] && entries[0].comment)) lines.push(`# ${section.title}`);
+        for (const e of entries) lines.push(e.raw);
+        if (doBlank && si < sections.length - 1) lines.push("");
+      });
+
+      let text = lines.join("\n");
+      if (!sections.length) text = doHeaders ? `# Nothing selected — tick a stack above to start.\n` : "";
+      if ($("opt-nl").checked && text && !text.endsWith("\n")) text += "\n";
+
+      outEl.value = text;
+
+      const rules = lines.filter(l => l && !l.startsWith("#")).length;
+      $("st-rules").textContent = rules;
+      $("st-sections").textContent = sections.length;
+      $("st-size").textContent = human(new TextEncoder().encode(text).length);
+      $("st-dupes").textContent = dupes;
+
+      const warnings = [];
+      let priorIgnore = 0;
+      lines.forEach((line, i) => {
+        if (!line || line.startsWith("#")) return;
+        if (line.startsWith("!")) {
+          if (priorIgnore === 0) warnings.push(`line ${i + 1}: "${line}" has no earlier ignore rule, so the negation does nothing.`);
+        } else priorIgnore++;
+      });
+      const dupPoses = new Set();
+      lines.forEach(l => { if (l && !l.startsWith("#")) { if (dupPoses.has(l)) warnings.push(`duplicate pattern in output: ${l}`); dupPoses.add(l); } });
+      warnEl.innerHTML = warnings.slice(0, 6).map(w => `<li>⚠ ${w}</li>`).join("");
+    }
+
+    $("copy-out").addEventListener("click", e => window.DFCopy(outEl.value, e.target));
+
+    $("dl-out").addEventListener("click", () => {
+      const blob = new Blob([outEl.value], { type: "text/plain;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = state.mode === "docker" ? ".dockerignore" : ".gitignore";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+    });
+
+    ["custom", "opt-headers", "opt-blank", "opt-sort", "opt-nl"].forEach(id => {
+      $(id).addEventListener("input", evaluate);
+      $(id).addEventListener("change", evaluate);
+    });
+
+    evaluate();
+  </script>
+</body>
+</html>

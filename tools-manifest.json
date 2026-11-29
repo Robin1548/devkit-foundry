@@ -180,6 +180,20 @@
         "dev"
       ],
       "createdAt": "2026-11-29"
+    },
+    {
+      "slug": "openapi-to-mcp-tool-generator",
+      "title": "OpenAPI JSON to MCP Tool Schema Converter",
+      "description": "Paste an OpenAPI 3.x path or schema and generate Model Context Protocol (MCP) tools/list JSON definitions instantly.",
+      "category": "AI",
+      "tags": [
+        "mcp",
+        "ai",
+        "api",
+        "json",
+        "dev"
+      ],
+      "createdAt": "2026-11-29"
     }
   ]
 }

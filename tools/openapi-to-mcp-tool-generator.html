@@ -1,0 +1,1148 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>OpenAPI JSON to MCP Tool Schema Converter — DevKit Foundry</title>
+  <meta name="description" content="Paste an OpenAPI 3.x path or schema and generate Model Context Protocol (MCP) tools/list JSON definitions instantly." />
+  <meta name="keywords" content="mcp, ai, api, json, dev, openapi, model context protocol, tool schema" />
+  <link rel="stylesheet" href="../assets/style.css" />
+  <script defer src="../assets/shared.js"></script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "OpenAPI JSON to MCP Tool Schema Converter",
+    "description": "Paste an OpenAPI 3.x path or schema and generate Model Context Protocol (MCP) tools/list JSON definitions instantly.",
+    "applicationCategory": "DeveloperApplication",
+    "operatingSystem": "Any",
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+  }
+  </script>
+  <style>
+    .editor {
+      min-height: 250px;
+      resize: vertical;
+      font-size: 12.5px;
+      line-height: 1.55;
+      tab-size: 2;
+      white-space: pre;
+    }
+    .row-between {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .panel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 8px;
+    }
+    .panel-head .label { margin-bottom: 0; }
+    .opt-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+      gap: 12px;
+      margin-top: 14px;
+    }
+    .checks {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 20px;
+      margin-top: 16px;
+      font-size: 13px;
+      color: var(--text-2);
+    }
+    .checks label {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      cursor: pointer;
+      user-select: none;
+    }
+    .checks input {
+      width: 15px;
+      height: 15px;
+      accent-color: var(--accent);
+      margin: 0;
+    }
+    .status-line {
+      margin-top: 12px;
+      font-size: 13px;
+      min-height: 20px;
+    }
+    .status-muted { color: var(--text-2); }
+    .warn-list { display: grid; gap: 6px; margin-top: 12px; }
+    .warn-item {
+      font-size: 12.5px;
+      color: var(--warn);
+      background: color-mix(in srgb, var(--warn) 10%, transparent);
+      border: 1px solid color-mix(in srgb, var(--warn) 30%, transparent);
+      border-radius: 8px;
+      padding: 8px 10px;
+      overflow-wrap: anywhere;
+    }
+    .output {
+      margin: 14px 0 0;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      max-height: 560px;
+      overflow: auto;
+      font-size: 12.5px;
+      line-height: 1.55;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      color: var(--text);
+      tab-size: 2;
+    }
+    .tool-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 12px;
+    }
+    .tool-chips .chip { cursor: default; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  </style>
+</head>
+<body>
+  <header id="site-header" class="topbar"></header>
+  <main class="container">
+    <section class="hero">
+      <span class="badge">AI · MCP</span>
+      <h1>OpenAPI JSON → MCP Tool Schema Converter</h1>
+      <p>Paste an OpenAPI 3.x document, a path item, a single operation, or a JSON Schema and get a ready-to-ship Model Context Protocol <code>tools/list</code> definition. Everything runs locally in your browser — nothing is uploaded.</p>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <label class="label" for="api-input">OpenAPI 3.x / JSON Schema input</label>
+        <div class="chip-row" id="presets"></div>
+      </div>
+      <textarea id="api-input" class="input mono editor" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="OpenAPI or JSON Schema input"></textarea>
+      <div class="row-between" style="margin-top:12px">
+        <div class="chip-row">
+          <button id="btn-sample" class="btn" type="button">Reset sample</button>
+          <button id="btn-pretty" class="btn" type="button">Pretty-print</button>
+          <button id="btn-clear" class="btn" type="button">Clear</button>
+        </div>
+        <button id="btn-generate" class="btn btn-primary" type="button">Generate tools/list JSON</button>
+      </div>
+      <div id="status" class="status-line status-muted" role="status" aria-live="polite"></div>
+    </section>
+
+    <section class="panel">
+      <h2 style="margin:0 0 4px;font-size:16px;letter-spacing:-0.015em">Conversion options</h2>
+      <p style="margin:0;color:var(--text-2);font-size:13.5px">Tune naming, argument shape, and MCP annotations. Output updates automatically.</p>
+      <div class="opt-grid">
+        <div>
+          <label class="label" for="name-strategy">Tool naming</label>
+          <select id="name-strategy" class="input">
+            <option value="operationId" selected>operationId (fallback: method_path)</option>
+            <option value="method-path">method_path</option>
+            <option value="summary">summary slug</option>
+          </select>
+        </div>
+        <div>
+          <label class="label" for="output-format">Output shape</label>
+          <select id="output-format" class="input">
+            <option value="object" selected>{"tools": [...]} — tools/list result</option>
+            <option value="array">[...] — bare tools array</option>
+          </select>
+        </div>
+        <div>
+          <label class="label" for="tool-name">Tool name (schema / bare operation)</label>
+          <input id="tool-name" class="input mono" value="run_tool" spellcheck="false" />
+        </div>
+        <div>
+          <label class="label" for="fallback-path">Fallback path (bare operation)</label>
+          <input id="fallback-path" class="input mono" value="/resource" spellcheck="false" />
+        </div>
+        <div>
+          <label class="label" for="fallback-method">Fallback method (bare operation)</label>
+          <select id="fallback-method" class="input">
+            <option value="get">GET</option>
+            <option value="post" selected>POST</option>
+            <option value="put">PUT</option>
+            <option value="patch">PATCH</option>
+            <option value="delete">DELETE</option>
+          </select>
+        </div>
+      </div>
+      <div class="checks">
+        <label><input id="opt-annotations" type="checkbox" checked /> Add MCP annotations</label>
+        <label><input id="opt-http" type="checkbox" checked /> Append HTTP method + path to description</label>
+        <label><input id="opt-body" type="checkbox" checked /> Include request bodies</label>
+        <label><input id="opt-headers" type="checkbox" /> Include header parameters</label>
+        <label><input id="opt-cookies" type="checkbox" /> Include cookie parameters</label>
+        <label><input id="opt-skip-deprecated" type="checkbox" /> Skip deprecated operations</label>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="row-between">
+        <div>
+          <h2 style="margin:0;font-size:16px;letter-spacing:-0.015em">MCP tools/list output</h2>
+          <p style="margin:2px 0 0;color:var(--text-2);font-size:13px">Paste directly into your MCP server's <code>tools/list</code> handler.</p>
+        </div>
+        <button id="btn-copy" class="btn btn-primary" type="button">Copy JSON</button>
+      </div>
+      <div id="stats" class="stat-grid"></div>
+      <div id="warnings" class="warn-list" aria-live="polite"></div>
+      <div id="tool-chips" class="tool-chips"></div>
+      <pre id="mcp-output" class="mono output" aria-live="polite"></pre>
+    </section>
+
+    <section id="affiliate-slot" class="affiliate-slot" data-tags="mcp,ai,api,json,dev"></section>
+
+    <section class="faq">
+      <details open>
+        <summary>What does the generated MCP JSON look like?</summary>
+        <p>By default the tool emits a standard <code>tools/list</code> result: <code>{"tools":[{"name","description","inputSchema"}]}</code>. Each <code>inputSchema</code> is a JSON Schema object describing the call arguments, with path and query parameters, flattened JSON body fields, and required arguments marked.</p>
+      </details>
+      <details>
+        <summary>Does my API key or spec leave the browser?</summary>
+        <p>No. Parsing, <code>$ref</code> resolution, and JSON generation all happen in client-side JavaScript. Nothing is sent to a server, so it is safe to paste private internal API specs.</p>
+      </details>
+    </section>
+  </main>
+  <footer id="site-footer"></footer>
+
+  <script>
+    (function () {
+      "use strict";
+
+      var METHODS = ["get", "post", "put", "patch", "delete", "head", "options", "trace"];
+      var DROP_SCHEMA_KEYS = { xml: true, discriminator: true, externalDocs: true, example: true, nullable: true };
+      var MAX_NAME = 64;
+
+      var SAMPLE_DOC = {
+        openapi: "3.0.3",
+        info: {
+          title: "Pet Store API",
+          version: "1.2.0",
+          description: "A tiny pet store used to demo MCP tool generation."
+        },
+        servers: [{ url: "https://api.petstore.example/v1" }],
+        paths: {
+          "/pets": {
+            get: {
+              operationId: "listPets",
+              summary: "List pets",
+              description: "Returns a paginated list of pets, optionally filtered by adoption status or tags.",
+              parameters: [
+                {
+                  name: "limit",
+                  in: "query",
+                  description: "Maximum number of pets to return.",
+                  schema: { type: "integer", minimum: 1, maximum: 100, default: 20 }
+                },
+                {
+                  name: "status",
+                  in: "query",
+                  description: "Filter by adoption status.",
+                  schema: { $ref: "#/components/schemas/PetStatus" }
+                },
+                {
+                  name: "tags",
+                  in: "query",
+                  description: "Filter by one or more tags.",
+                  schema: { type: "array", items: { type: "string" } }
+                }
+              ],
+              responses: { "200": { description: "A list of pets." } }
+            },
+            post: {
+              operationId: "createPet",
+              summary: "Create a pet",
+              description: "Adds a new pet to the store.",
+              requestBody: {
+                required: true,
+                description: "The pet to create.",
+                content: {
+                  "application/json": { schema: { $ref: "#/components/schemas/NewPet" } }
+                }
+              },
+              responses: { "201": { description: "Created." } }
+            }
+          },
+          "/pets/{petId}": {
+            parameters: [
+              {
+                name: "petId",
+                in: "path",
+                required: true,
+                description: "Unique pet identifier.",
+                schema: { type: "string", format: "uuid" }
+              }
+            ],
+            get: {
+              operationId: "getPet",
+              summary: "Get a pet by ID",
+              parameters: [
+                {
+                  name: "X-Request-Id",
+                  in: "header",
+                  description: "Optional trace identifier.",
+                  schema: { type: "string" }
+                }
+              ],
+              responses: {
+                "200": { description: "The pet." },
+                "404": { description: "Not found." }
+              }
+            },
+            delete: {
+              operationId: "deletePet",
+              summary: "Delete a pet",
+              deprecated: false,
+              responses: { "204": { description: "Deleted." } }
+            }
+          }
+        },
+        components: {
+          schemas: {
+            PetStatus: {
+              type: "string",
+              enum: ["available", "pending", "sold"],
+              description: "Adoption status of a pet."
+            },
+            NewPet: {
+              type: "object",
+              required: ["name"],
+              properties: {
+                name: { type: "string", description: "Pet name.", minLength: 1 },
+                category: { type: "string", enum: ["dog", "cat", "bird", "reptile"] },
+                age: { type: "integer", minimum: 0, description: "Age in months." },
+                vaccinated: { type: "boolean", default: false },
+                tags: { type: "array", items: { type: "string" } },
+                metadata: { type: "object", additionalProperties: { type: "string" } }
+              }
+            }
+          }
+        }
+      };
+
+      var SAMPLE_PATH_ITEM = {
+        "/pets/{petId}": {
+          parameters: [
+            {
+              name: "petId",
+              in: "path",
+              required: true,
+              description: "Unique pet identifier.",
+              schema: { type: "string", format: "uuid" }
+            }
+          ],
+          get: {
+            operationId: "getPet",
+            summary: "Get a pet by ID",
+            description: "Fetch a single pet record, including its adoption status.",
+            parameters: [
+              {
+                name: "include",
+                in: "query",
+                description: "Related resources to embed.",
+                schema: { type: "array", items: { type: "string", enum: ["owner", "vaccines", "photos"] } }
+              }
+            ],
+            responses: { "200": { description: "The pet." }, "404": { description: "Not found." } }
+          }
+        }
+      };
+
+      var SAMPLE_OPERATION = {
+        operationId: "searchPets",
+        summary: "Search pets",
+        description: "Full-text search across pet names and descriptions.",
+        parameters: [
+          { name: "q", in: "query", required: true, description: "Search query.", schema: { type: "string", minLength: 1 } },
+          { name: "page", in: "query", description: "1-based page number.", schema: { type: "integer", minimum: 1, default: 1 } }
+        ],
+        requestBody: {
+          required: false,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                properties: {
+                  species: { type: "array", items: { type: "string" } },
+                  maxAgeMonths: { type: "integer", minimum: 0 }
+                }
+              }
+            }
+          }
+        },
+        responses: { "200": { description: "Matches." } }
+      };
+
+      var SAMPLE_SCHEMA = {
+        title: "WeatherQuery",
+        description: "Arguments for a weather lookup tool.",
+        type: "object",
+        required: ["city"],
+        properties: {
+          city: { type: "string", description: "City name, e.g. Berlin." },
+          units: { type: "string", enum: ["metric", "imperial"], default: "metric" },
+          days: { type: "integer", minimum: 1, maximum: 7, default: 3 }
+        }
+      };
+
+      var PRESETS = [
+        { label: "Petstore document", value: SAMPLE_DOC },
+        { label: "Path item", value: SAMPLE_PATH_ITEM },
+        { label: "Single operation", value: SAMPLE_OPERATION },
+        { label: "JSON Schema", value: SAMPLE_SCHEMA }
+      ];
+
+      function el(id) { return document.getElementById(id); }
+
+      var inputEl = el("api-input");
+      var outputEl = el("mcp-output");
+      var statusEl = el("status");
+      var statsEl = el("stats");
+      var warningsEl = el("warnings");
+      var toolChipsEl = el("tool-chips");
+      var presetsEl = el("presets");
+      var nameStrategyEl = el("name-strategy");
+      var formatEl = el("output-format");
+      var toolNameEl = el("tool-name");
+      var fallbackPathEl = el("fallback-path");
+      var fallbackMethodEl = el("fallback-method");
+      var annotateEl = el("opt-annotations");
+      var appendHttpEl = el("opt-http");
+      var includeBodyEl = el("opt-body");
+      var includeHeadersEl = el("opt-headers");
+      var includeCookiesEl = el("opt-cookies");
+      var skipDeprecatedEl = el("opt-skip-deprecated");
+      var copyBtn = el("btn-copy");
+
+      var warnings = new Set();
+
+      function warn(message) { warnings.add(message); }
+
+      function escapeHtml(value) {
+        return String(value == null ? "" : value).replace(/[&<>"']/g, function (ch) {
+          return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch];
+        });
+      }
+
+      function setStatus(message, kind) {
+        statusEl.textContent = message;
+        statusEl.className = "status-line " + (kind === "ok" ? "status-ok" : kind === "err" ? "status-err" : "status-muted");
+      }
+
+      /* ---------- JSON pointer / $ref resolution ---------- */
+
+      function resolvePointer(root, ref) {
+        if (typeof ref !== "string" || ref.indexOf("#/") !== 0) return undefined;
+        var parts = ref.slice(2).split("/");
+        var cur = root;
+        for (var i = 0; i < parts.length; i++) {
+          var key = parts[i].replace(/~1/g, "/").replace(/~0/g, "~");
+          if (cur == null || typeof cur !== "object" || !(key in cur)) return undefined;
+          cur = cur[key];
+        }
+        return cur;
+      }
+
+      // Resolve only the top-level $ref of an object (paths, operations, parameters, request bodies).
+      function resolveTop(node, root) {
+        var cur = node;
+        var guard = 0;
+        while (cur && typeof cur === "object" && typeof cur.$ref === "string" && guard++ < 25) {
+          var ref = cur.$ref;
+          var target = resolvePointer(root, ref);
+          if (target === undefined) {
+            warn("Unresolved $ref: " + ref);
+            return {};
+          }
+          var siblings = {};
+          var hasSiblings = false;
+          for (var key in cur) {
+            if (Object.prototype.hasOwnProperty.call(cur, key) && key !== "$ref") {
+              siblings[key] = cur[key];
+              hasSiblings = true;
+            }
+          }
+          cur = hasSiblings && target && typeof target === "object" && !Array.isArray(target)
+            ? Object.assign({}, target, siblings)
+            : target;
+        }
+        return cur;
+      }
+
+      // Deep inline $ref resolution, cycle-safe. Used for JSON Schema subtrees only.
+      function resolveDeep(node, root, trail) {
+        var stack = trail || [];
+        if (Array.isArray(node)) {
+          return node.map(function (item) { return resolveDeep(item, root, stack); });
+        }
+        if (!node || typeof node !== "object") return node;
+
+        if (typeof node.$ref === "string") {
+          var ref = node.$ref;
+          var siblings = {};
+          var hasSiblings = false;
+          for (var key in node) {
+            if (Object.prototype.hasOwnProperty.call(node, key) && key !== "$ref") {
+              siblings[key] = node[key];
+              hasSiblings = true;
+            }
+          }
+          if (ref.indexOf("#/") !== 0) {
+            warn("External $ref not resolved: " + ref);
+            return { type: "object", description: "Unresolved external reference: " + ref };
+          }
+          if (stack.indexOf(ref) !== -1) {
+            warn("Circular $ref collapsed: " + ref);
+            return { type: "object", description: "Recursive reference: " + ref };
+          }
+          var target = resolvePointer(root, ref);
+          if (target === undefined) {
+            warn("Unresolved $ref: " + ref);
+            return { type: "object", description: "Unresolved reference: " + ref };
+          }
+          var resolved = resolveDeep(target, root, stack.concat([ref]));
+          if (hasSiblings && resolved && typeof resolved === "object" && !Array.isArray(resolved)) {
+            return Object.assign({}, resolved, resolveDeep(siblings, root, stack));
+          }
+          return resolved;
+        }
+
+        var out = {};
+        for (var prop in node) {
+          if (Object.prototype.hasOwnProperty.call(node, prop)) {
+            out[prop] = resolveDeep(node[prop], root, stack);
+          }
+        }
+        return out;
+      }
+
+      /* ---------- Schema normalisation ---------- */
+
+      function cleanSchema(node) {
+        if (Array.isArray(node)) return node.map(cleanSchema);
+        if (!node || typeof node !== "object") return node;
+
+        var out = {};
+        for (var key in node) {
+          if (!Object.prototype.hasOwnProperty.call(node, key)) continue;
+          if (DROP_SCHEMA_KEYS[key]) continue;
+          out[key] = cleanSchema(node[key]);
+        }
+
+        if (out.type === "file") {
+          out.type = "string";
+          if (!out.format) out.format = "binary";
+        }
+
+        if (node.nullable === true) {
+          if (typeof out.type === "string") out.type = [out.type, "null"];
+          else if (Array.isArray(out.type)) {
+            if (out.type.indexOf("null") === -1) out.type = out.type.concat(["null"]);
+          } else if (Array.isArray(out.enum)) {
+            if (out.enum.indexOf(null) === -1) out.enum = out.enum.concat([null]);
+          }
+        }
+        return out;
+      }
+
+      function prepareSchema(rawSchema, root) {
+        var resolved = resolveDeep(rawSchema, root, []);
+        var cleaned = cleanSchema(resolved);
+        if (!cleaned || typeof cleaned !== "object" || Array.isArray(cleaned) || !Object.keys(cleaned).length) {
+          return { type: "string" };
+        }
+        return cleaned;
+      }
+
+      // Merge allOf branches so object bodies can be flattened into tool arguments.
+      function flattenObject(schema, depth) {
+        var level = depth || 0;
+        if (!schema || typeof schema !== "object" || Array.isArray(schema) || level > 6) return null;
+        if (schema.type && schema.type !== "object" && !Array.isArray(schema.type)) return null;
+
+        var properties = {};
+        var required = [];
+        var found = false;
+
+        if (Array.isArray(schema.allOf)) {
+          schema.allOf.forEach(function (branch) {
+            var flat = flattenObject(branch, level + 1);
+            if (!flat) return;
+            Object.assign(properties, flat.properties);
+            flat.required.forEach(function (name) {
+              if (required.indexOf(name) === -1) required.push(name);
+            });
+            found = true;
+          });
+        }
+
+        if (schema.properties && typeof schema.properties === "object" && !Array.isArray(schema.properties)) {
+          Object.keys(schema.properties).forEach(function (name) {
+            properties[name] = schema.properties[name];
+          });
+          if (Array.isArray(schema.required)) {
+            schema.required.forEach(function (name) {
+              if (required.indexOf(name) === -1) required.push(name);
+            });
+          }
+          found = true;
+        }
+
+        if (!found || !Object.keys(properties).length) return null;
+        return { properties: properties, required: required };
+      }
+
+      /* ---------- Input detection ---------- */
+
+      function detectInput(doc) {
+        if (!doc || typeof doc !== "object" || Array.isArray(doc)) {
+          return { kind: "invalid", message: "Top-level JSON must be an object (OpenAPI document, path item, operation, or JSON Schema)." };
+        }
+        if (doc.swagger) {
+          return { kind: "invalid", message: 'Swagger ' + doc.swagger + ' is not supported. Convert the spec to OpenAPI 3.x first.' };
+        }
+        if (doc.openapi) {
+          if (!/^3\./.test(String(doc.openapi))) {
+            return { kind: "invalid", message: 'Unsupported OpenAPI version "' + doc.openapi + '". Only 3.x is supported.' };
+          }
+          if (!doc.paths || typeof doc.paths !== "object") {
+            return { kind: "invalid", message: 'OpenAPI document has no "paths" object, so there are no operations to convert.' };
+          }
+          return { kind: "document", version: String(doc.openapi), paths: doc.paths };
+        }
+        if (doc.paths && typeof doc.paths === "object") {
+          return { kind: "document", version: "", paths: doc.paths };
+        }
+
+        var keys = Object.keys(doc);
+        if (keys.length && keys.every(function (key) { return key.charAt(0) === "/"; })) {
+          return { kind: "pathMap", paths: doc };
+        }
+        var hasMethod = keys.some(function (key) {
+          return METHODS.indexOf(key.toLowerCase()) !== -1 && doc[key] && typeof doc[key] === "object";
+        });
+        if (hasMethod) return { kind: "operation", operation: doc };
+
+        var schemaKeys = ["type", "properties", "allOf", "oneOf", "anyOf", "items", "$ref", "required", "additionalProperties", "enum", "$defs", "definitions"];
+        var looksLikeSchema = keys.some(function (key) { return schemaKeys.indexOf(key) !== -1; });
+        if (looksLikeSchema) return { kind: "schema", schema: doc };
+
+        return { kind: "invalid", message: 'Could not detect OpenAPI paths, an operation, or a JSON Schema in this JSON. Expected "openapi", "paths", a "/path" key, an HTTP method, or schema keywords like "type"/"properties".' };
+      }
+
+      function describeMode(detected) {
+        if (detected.kind === "document") {
+          return detected.version ? "an OpenAPI " + detected.version + " document" : "an OpenAPI paths object";
+        }
+        if (detected.kind === "pathMap") return "a path item map";
+        if (detected.kind === "operation") return "a single operation";
+        return "a JSON Schema";
+      }
+
+      /* ---------- Naming ---------- */
+
+      function sanitizeName(raw, fallback) {
+        var name = String(raw == null ? "" : raw)
+          .replace(/[^A-Za-z0-9_-]+/g, "_")
+          .replace(/_{2,}/g, "_")
+          .replace(/^[-_]+|[-_]+$/g, "");
+        if (!name) {
+          name = String(fallback == null ? "tool" : fallback).replace(/[^A-Za-z0-9_-]+/g, "_").replace(/^[-_]+|[-_]+$/g, "");
+        }
+        if (!name) name = "tool";
+        if (/^[0-9]/.test(name)) name = "tool_" + name;
+        if (name.length > MAX_NAME) name = name.slice(0, MAX_NAME).replace(/[-_]+$/g, "");
+        return name || "tool";
+      }
+
+      function pathToName(method, path) {
+        var segments = String(path || "/").split("/").filter(Boolean).map(function (segment) {
+          return segment.replace(/[{}]/g, "");
+        });
+        return sanitizeName([method].concat(segments).join("_"), method + "_root");
+      }
+
+      function slugify(text) {
+        return String(text == null ? "" : text).toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+      }
+
+      function toolNameFor(method, path, op, opts) {
+        var operationId = typeof op.operationId === "string" ? op.operationId.trim() : "";
+        var summary = typeof op.summary === "string" ? op.summary.trim() : "";
+        var fallback = pathToName(method, path);
+        var raw;
+        if (opts.naming === "method-path") raw = fallback;
+        else if (opts.naming === "summary") raw = slugify(summary) || operationId || fallback;
+        else raw = operationId || fallback;
+        return sanitizeName(raw, fallback);
+      }
+
+      function uniqueName(base, used) {
+        var name = base;
+        var counter = 2;
+        while (used[name]) {
+          var suffix = "_" + counter;
+          name = base.slice(0, MAX_NAME - suffix.length) + suffix;
+          counter += 1;
+        }
+        used[name] = true;
+        return name;
+      }
+
+      /* ---------- Options ---------- */
+
+      function readOptions() {
+        var fallbackPath = fallbackPathEl.value.trim() || "/resource";
+        if (fallbackPath.charAt(0) !== "/") fallbackPath = "/" + fallbackPath;
+        return {
+          naming: nameStrategyEl.value,
+          format: formatEl.value,
+          annotations: annotateEl.checked,
+          appendHttp: appendHttpEl.checked,
+          includeBody: includeBodyEl.checked,
+          includeHeaders: includeHeadersEl.checked,
+          includeCookies: includeCookiesEl.checked,
+          skipDeprecated: skipDeprecatedEl.checked,
+          toolName: toolNameEl.value.trim(),
+          fallbackPath: fallbackPath,
+          fallbackMethod: fallbackMethodEl.value
+        };
+      }
+
+      /* ---------- Conversion ---------- */
+
+      function pickMedia(content, root) {
+        if (!content || typeof content !== "object" || Array.isArray(content)) return null;
+        var keys = Object.keys(content).filter(function (key) {
+          return content[key] && typeof content[key] === "object";
+        });
+        if (!keys.length) return null;
+
+        function score(key) {
+          var value = key.toLowerCase();
+          if (/^application\/json\s*(;|$)/.test(value)) return 0;
+          if (value.indexOf("+json") !== -1) return 1;
+          if (value === "application/x-www-form-urlencoded") return 2;
+          if (value.indexOf("multipart/form-data") === 0) return 3;
+          if (value === "*/*") return 4;
+          return 5;
+        }
+
+        keys.sort(function (a, b) { return score(a) - score(b); });
+        var mediaType = keys[0];
+        var media = resolveTop(content[mediaType], root) || {};
+        var schema = media.schema ? prepareSchema(media.schema, root) : null;
+        return { mediaType: mediaType, schema: schema };
+      }
+
+      function parameterSchema(param, root) {
+        var schema = null;
+        if (param.schema) {
+          schema = prepareSchema(param.schema, root);
+        } else if (param.content && typeof param.content === "object") {
+          var media = pickMedia(param.content, root);
+          if (media && media.schema) schema = media.schema;
+        }
+        if (!schema || typeof schema !== "object" || Array.isArray(schema)) schema = { type: "string" };
+        if (!Object.keys(schema).length) schema = { type: "string" };
+        if (param.description && !schema.description) {
+          schema = Object.assign({}, schema, { description: String(param.description).trim() });
+        }
+        if (param.deprecated === true) schema = Object.assign({}, schema, { deprecated: true });
+        return schema;
+      }
+
+      function mergeParameters(pathParams, opParams, root, opts) {
+        var map = new Map();
+        function push(list) {
+          if (!Array.isArray(list)) return;
+          list.forEach(function (raw) {
+            var param = resolveTop(raw, root);
+            if (!param || typeof param !== "object" || !param.name || !param.in) return;
+            map.set(String(param.in).toLowerCase() + ":" + param.name, param);
+          });
+        }
+        push(pathParams);
+        push(opParams);
+
+        var out = [];
+        map.forEach(function (param) {
+          var location = String(param.in).toLowerCase();
+          if (location === "path" || location === "query") out.push(param);
+          else if (location === "header" && opts.includeHeaders) out.push(param);
+          else if (location === "cookie" && opts.includeCookies) out.push(param);
+        });
+        return out;
+      }
+
+      function buildAnnotations(method, op, name) {
+        var annotations = {};
+        annotations.title = (typeof op.summary === "string" && op.summary.trim()) ? op.summary.trim().slice(0, 120) : name;
+        if (method === "get" || method === "head") annotations.readOnlyHint = true;
+        if (method === "delete") annotations.destructiveHint = true;
+        if (method === "put") annotations.idempotentHint = true;
+        annotations.openWorldHint = true;
+        return annotations;
+      }
+
+      function buildDescription(method, path, op, opts, notes) {
+        var parts = [];
+        var summary = typeof op.summary === "string" ? op.summary.trim() : "";
+        var description = typeof op.description === "string" ? op.description.trim() : "";
+        if (summary) parts.push(summary);
+        if (description && description !== summary) parts.push(description);
+        if (!parts.length) parts.push(method.toUpperCase() + " " + path);
+        if (opts.appendHttp) parts.push("HTTP: " + method.toUpperCase() + " " + path);
+        if (op.deprecated === true) parts.push("Deprecated: this operation is marked deprecated in the source spec.");
+        (notes || []).forEach(function (note) { parts.push(note); });
+        return parts.join("\n\n");
+      }
+
+      function makeTool(method, path, op, pathParams, root, opts) {
+        var properties = {};
+        var required = [];
+        var origins = {};
+        var notes = [];
+
+        mergeParameters(pathParams, op.parameters, root, opts).forEach(function (param) {
+          var schema = parameterSchema(param, root);
+          if (!schema) return;
+          var name = String(param.name);
+          if (Object.prototype.hasOwnProperty.call(properties, name)) {
+            warn('Argument name collision on "' + name + '" in ' + method.toUpperCase() + " " + path + " (" + origins[name] + " vs " + param.in + "); the later parameter wins.");
+          }
+          properties[name] = schema;
+          origins[name] = String(param.in);
+          if (param.required === true || String(param.in).toLowerCase() === "path") required.push(name);
+        });
+
+        if (opts.includeBody && op.requestBody) {
+          var requestBody = resolveTop(op.requestBody, root);
+          var media = pickMedia(requestBody && requestBody.content, root);
+          if (media) {
+            if (/^multipart\/form-data/i.test(media.mediaType)) {
+              warn("multipart/form-data body on " + method.toUpperCase() + " " + path + ": file fields are described as strings with format \"binary\".");
+            }
+            var bodySchema = media.schema || { type: "object" };
+            var flat = flattenObject(bodySchema);
+            var hasCollision = flat && Object.keys(flat.properties).some(function (key) {
+              return Object.prototype.hasOwnProperty.call(properties, key);
+            });
+
+            if (flat && !hasCollision) {
+              Object.keys(flat.properties).forEach(function (key) {
+                properties[key] = flat.properties[key];
+              });
+              flat.required.forEach(function (key) {
+                if (required.indexOf(key) === -1) required.push(key);
+              });
+            } else {
+              var candidates = ["body", "request_body", "payload"];
+              var bodyKey = candidates.filter(function (key) {
+                return !Object.prototype.hasOwnProperty.call(properties, key);
+              })[0] || "body";
+              var bodyDescription = (requestBody && requestBody.description) ? String(requestBody.description).trim() : "";
+              var bodyCopy = Object.assign({}, bodySchema);
+              if (!bodyCopy.description) bodyCopy.description = bodyDescription || "Request body (" + media.mediaType + ").";
+              properties[bodyKey] = bodyCopy;
+              if (requestBody && requestBody.required === true) required.push(bodyKey);
+            }
+          }
+        }
+
+        var inputSchema = { type: "object", properties: properties };
+        var uniqueRequired = [];
+        required.forEach(function (name) {
+          if (Object.prototype.hasOwnProperty.call(properties, name) && uniqueRequired.indexOf(name) === -1) {
+            uniqueRequired.push(name);
+          }
+        });
+        if (uniqueRequired.length) inputSchema.required = uniqueRequired;
+
+        var tool = {
+          name: toolNameFor(method, path, op, opts),
+          description: buildDescription(method, path, op, opts, notes),
+          inputSchema: inputSchema
+        };
+        if (opts.annotations) tool.annotations = buildAnnotations(method, op, tool.name);
+        return tool;
+      }
+
+      function makeSchemaTool(schema, opts) {
+        var prepared = prepareSchema(schema, schema);
+        var title = typeof prepared.title === "string" ? prepared.title.trim() : "";
+        var description = typeof prepared.description === "string" ? prepared.description.trim() : "";
+        var requestedName = opts.toolName || title || "run_tool";
+
+        var inputSchema;
+        if (prepared.type === "object" && prepared.properties && typeof prepared.properties === "object" && !Array.isArray(prepared.properties)) {
+          inputSchema = { type: "object", properties: prepared.properties };
+          if (Array.isArray(prepared.required) && prepared.required.length) {
+            var required = prepared.required.filter(function (key) {
+              return Object.prototype.hasOwnProperty.call(prepared.properties, key);
+            });
+            if (required.length) inputSchema.required = required;
+          }
+          if (typeof prepared.additionalProperties === "boolean") inputSchema.additionalProperties = prepared.additionalProperties;
+        } else {
+          inputSchema = { type: "object", properties: { input: prepared }, required: ["input"] };
+        }
+
+        var parts = [];
+        if (title) parts.push(title);
+        if (description && description !== title) parts.push(description);
+        if (!parts.length) parts.push("Tool generated from a JSON Schema.");
+        parts.push("Arguments follow the source JSON Schema" + (prepared.type ? " (root type: " + prepared.type + ")." : "."));
+
+        return {
+          name: sanitizeName(requestedName, "run_tool"),
+          description: parts.join("\n\n"),
+          inputSchema: inputSchema
+        };
+      }
+
+      function buildTools(detected, parsed, opts) {
+        var tools = [];
+        var used = {};
+
+        function add(tool) {
+          tool.name = uniqueName(tool.name, used);
+          tools.push(tool);
+        }
+
+        if (detected.kind === "document" || detected.kind === "pathMap") {
+          var paths = detected.paths || {};
+          Object.keys(paths).forEach(function (path) {
+            if (path.charAt(0) !== "/") {
+              warn('Skipped key "' + path + '": path keys must start with "/".');
+              return;
+            }
+            var item = resolveTop(paths[path], parsed);
+            if (!item || typeof item !== "object" || Array.isArray(item)) {
+              warn("Skipped " + path + ": path item is not an object.");
+              return;
+            }
+            METHODS.forEach(function (method) {
+              var rawOp = item[method];
+              if (!rawOp || typeof rawOp !== "object" || Array.isArray(rawOp)) return;
+              var op = resolveTop(rawOp, parsed);
+              if (op.deprecated === true && opts.skipDeprecated) return;
+              add(makeTool(method, path, op, item.parameters, parsed, opts));
+            });
+          });
+        } else if (detected.kind === "operation") {
+          var operation = resolveTop(detected.operation, parsed);
+          add(makeTool(opts.fallbackMethod, opts.fallbackPath, operation, [], parsed, opts));
+        } else if (detected.kind === "schema") {
+          add(makeSchemaTool(detected.schema, opts));
+        }
+
+        return tools;
+      }
+
+      /* ---------- Rendering ---------- */
+
+      function renderStats(tools, parsed) {
+        var argumentCount = tools.reduce(function (total, tool) {
+          var props = tool.inputSchema && tool.inputSchema.properties ? tool.inputSchema.properties : {};
+          return total + Object.keys(props).length;
+        }, 0);
+        var schemaCount = 0;
+        if (parsed && parsed.components && parsed.components.schemas && typeof parsed.components.schemas === "object") {
+          schemaCount = Object.keys(parsed.components.schemas).length;
+        }
+        var rows = [
+          ["MCP tools", tools.length],
+          ["Input arguments", argumentCount],
+          ["Component schemas", schemaCount],
+          ["Warnings", warnings.size]
+        ];
+        statsEl.innerHTML = rows.map(function (row) {
+          return '<div class="stat"><div class="stat-label">' + row[0] + '</div><div class="stat-value">' + row[1] + "</div></div>";
+        }).join("");
+      }
+
+      function renderWarnings() {
+        var list = Array.from(warnings);
+        warningsEl.innerHTML = list.map(function (message) {
+          return '<div class="warn-item">⚠ ' + escapeHtml(message) + "</div>";
+        }).join("");
+      }
+
+      function renderToolChips(tools) {
+        if (!tools.length) {
+          toolChipsEl.innerHTML = "";
+          return;
+        }
+        var shown = tools.slice(0, 30);
+        var extra = tools.length - shown.length;
+        var html = shown.map(function (tool) {
+          var firstLine = String(tool.description || "").split("\n")[0];
+          return '<span class="chip" title="' + escapeHtml(firstLine) + '">' + escapeHtml(tool.name) + "</span>";
+        }).join("");
+        if (extra > 0) html += '<span class="chip">+' + extra + " more</span>";
+        toolChipsEl.innerHTML = html;
+      }
+
+      function formatJsonError(error, raw) {
+        var message = String((error && error.message) || "Invalid JSON");
+        var match = message.match(/position\s+(\d+)/i);
+        if (match) {
+          var position = Number(match[1]);
+          var before = raw.slice(0, position);
+          var line = before.split("\n").length;
+          var column = position - before.lastIndexOf("\n");
+          var cleaned = message.replace(/\s*in JSON at position \d+/i, "").replace(/\s*at line \d+ column \d+/i, "");
+          return "Invalid JSON at line " + line + ", column " + column + ": " + cleaned;
+        }
+        return "Invalid JSON: " + message;
+      }
+
+      function fail(message) {
+        outputEl.textContent = "";
+        toolChipsEl.innerHTML = "";
+        renderStats([], null);
+        renderWarnings();
+        setStatus(message, "err");
+      }
+
+      function render() {
+        warnings.clear();
+        var raw = inputEl.value;
+
+        if (!raw.trim()) {
+          outputEl.textContent = "";
+          toolChipsEl.innerHTML = "";
+          renderStats([], null);
+          renderWarnings();
+          setStatus("Paste an OpenAPI 3.x document, path item, operation, or JSON Schema to begin.", "muted");
+          return;
+        }
+
+        var parsed;
+        try {
+          parsed = JSON.parse(raw);
+        } catch (error) {
+          fail(formatJsonError(error, raw));
+          return;
+        }
+
+        var detected = detectInput(parsed);
+        if (detected.kind === "invalid") {
+          fail(detected.message);
+          return;
+        }
+
+        var opts = readOptions();
+        var tools;
+        try {
+          tools = buildTools(detected, parsed, opts);
+        } catch (error) {
+          fail("Could not generate tools: " + String((error && error.message) || error));
+          return;
+        }
+
+        if (!tools.length) {
+          fail("No operations found to convert. Check that your paths object contains GET/POST/PUT/PATCH/DELETE operations, or that the input is a valid JSON Schema.");
+          return;
+        }
+
+        var payload = opts.format === "array" ? tools : { tools: tools };
+        outputEl.textContent = JSON.stringify(payload, null, 2);
+        renderStats(tools, parsed);
+        renderWarnings();
+        renderToolChips(tools);
+        setStatus("Generated " + tools.length + " MCP " + (tools.length === 1 ? "tool" : "tools") + " from " + describeMode(detected) + ".", "ok");
+      }
+
+      /* ---------- Events ---------- */
+
+      var timer = null;
+      function scheduleRender() {
+        clearTimeout(timer);
+        timer = setTimeout(render, 180);
+      }
+
+      presetsEl.innerHTML = PRESETS.map(function (preset, index) {
+        return '<button class="chip" type="button" data-preset="' + index + '">' + escapeHtml(preset.label) + "</button>";
+      }).join("");
+
+      presetsEl.querySelectorAll("button[data-preset]").forEach(function (button) {
+        button.addEventListener("click", function () {
+          var preset = PRESETS[Number(button.dataset.preset)];
+          inputEl.value = JSON.stringify(preset.value, null, 2);
+          render();
+        });
+      });
+
+      inputEl.addEventListener("input", scheduleRender);
+      inputEl.addEventListener("keydown", function (event) {
+        if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+          event.preventDefault();
+          clearTimeout(timer);
+          render();
+        }
+      });
+
+      [nameStrategyEl, formatEl, fallbackMethodEl].forEach(function (control) {
+        control.addEventListener("change", render);
+      });
+      [toolNameEl, fallbackPathEl].forEach(function (control) {
+        control.addEventListener("input", scheduleRender);
+      });
+      [annotateEl, appendHttpEl, includeBodyEl, includeHeadersEl, includeCookiesEl, skipDeprecatedEl].forEach(function (control) {
+        control.addEventListener("change", render);
+      });
+
+      el("btn-generate").addEventListener("click", function () {
+        clearTimeout(timer);
+        render();
+      });
+
+      el("btn-sample").addEventListener("click", function () {
+        inputEl.value = JSON.stringify(SAMPLE_DOC, null, 2);
+        render();
+      });
+
+      el("btn-pretty").addEventListener("click", function () {
+        try {
+          inputEl.value = JSON.stringify(JSON.parse(inputEl.value), null, 2);
+          render();
+        } catch (error) {
+          fail(formatJsonError(error, inputEl.value));
+        }
+      });
+
+      el("btn-clear").addEventListener("click", function () {
+        inputEl.value = "";
+        render();
+        inputEl.focus();
+      });
+
+      copyBtn.addEventListener("click", function () {
+        var text = outputEl.textContent;
+        if (!text) {
+          setStatus("Nothing to copy yet — paste some JSON first.", "muted");
+          return;
+        }
+        if (typeof window.DFCopy === "function") {
+          window.DFCopy(text, copyBtn);
+        }
+      });
+
+      inputEl.value = JSON.stringify(SAMPLE_DOC, null, 2);
+      render();
+    })();
+  </script>
+</body>
+</html>

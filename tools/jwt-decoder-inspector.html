@@ -1,0 +1,1143 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>JWT Decoder, Claims Inspector &amp; Expiry Checker — DevKit Foundry</title>
+  <meta name="description" content="Decode JSON Web Token headers and payloads offline, inspect exp/iat timestamps in local time, and flag weak algorithms." />
+  <link rel="stylesheet" href="../assets/style.css" />
+  <script defer src="../assets/shared.js"></script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "JWT Decoder, Claims Inspector & Expiry Checker",
+    "applicationCategory": "DeveloperApplication",
+    "operatingSystem": "Any",
+    "description": "Decode JSON Web Token headers and payloads offline, inspect exp/iat timestamps in local time, and flag weak algorithms.",
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+  }
+  </script>
+  <style>
+    [hidden] { display: none !important; }
+
+    .panel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+    .panel-head h2 {
+      margin: 0;
+      font-size: 14px;
+      letter-spacing: -0.01em;
+    }
+    .panel-head h2 span {
+      color: var(--text-3);
+      font-weight: 400;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      margin-left: 6px;
+    }
+
+    pre.json {
+      margin: 0;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      overflow: auto;
+      max-height: 340px;
+      font-size: 12.5px;
+      line-height: 1.6;
+      font-family: var(--font-mono);
+      white-space: pre;
+      tab-size: 2;
+    }
+
+    .status-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 14px;
+    }
+
+    .jwt-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text-2);
+      font-family: var(--font-mono);
+    }
+    .jwt-pill.ok {
+      color: var(--ok);
+      border-color: color-mix(in srgb, var(--ok) 45%, transparent);
+      background: color-mix(in srgb, var(--ok) 12%, transparent);
+    }
+    .jwt-pill.warn {
+      color: var(--warn);
+      border-color: color-mix(in srgb, var(--warn) 45%, transparent);
+      background: color-mix(in srgb, var(--warn) 12%, transparent);
+    }
+    .jwt-pill.err {
+      color: var(--err);
+      border-color: color-mix(in srgb, var(--err) 45%, transparent);
+      background: color-mix(in srgb, var(--err) 12%, transparent);
+    }
+
+    .bar {
+      height: 8px;
+      border-radius: 999px;
+      background: var(--surface-3);
+      overflow: hidden;
+      margin: 14px 0 4px;
+    }
+    .bar > i {
+      display: block;
+      height: 100%;
+      width: 0;
+      border-radius: 999px;
+      background: var(--ok);
+      transition: width 0.3s var(--ease);
+    }
+    .bar.warn > i { background: var(--warn); }
+    .bar.err > i { background: var(--err); }
+
+    .tl { display: grid; gap: 10px; margin-top: 4px; }
+    .tl-row {
+      display: grid;
+      grid-template-columns: 108px 1fr;
+      gap: 12px;
+      align-items: baseline;
+      font-size: 13px;
+    }
+    .tl-row .k { color: var(--text-2); font-size: 12px; }
+    .tl-row .v { font-family: var(--font-mono); font-size: 12.5px; word-break: break-word; }
+    .tl-row .rel { color: var(--text-3); font-size: 12px; }
+
+    .kv {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+    }
+    .kv .cell {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+    .kv .cell .k { font-size: 11.5px; color: var(--text-2); margin-bottom: 2px; }
+    .kv .cell .v { font-family: var(--font-mono); font-size: 13px; word-break: break-all; }
+
+    .findings { display: grid; gap: 8px; }
+    .finding {
+      display: grid;
+      grid-template-columns: 74px 1fr;
+      gap: 12px;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface-2);
+      font-size: 13px;
+    }
+    .finding .body strong { display: block; font-size: 13px; margin-bottom: 2px; }
+    .finding .body span { color: var(--text-2); font-size: 12.5px; }
+    .sev {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding-top: 2px;
+    }
+    .sev.critical { color: var(--err); }
+    .sev.warn { color: var(--warn); }
+    .sev.info { color: var(--text-3); }
+    .sev.ok { color: var(--ok); }
+
+    .claim-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .claim-table th, .claim-table td {
+      text-align: left;
+      padding: 7px 10px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    .claim-table th {
+      font-size: 11px;
+      color: var(--text-2);
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      white-space: nowrap;
+    }
+    .claim-table tr:last-child td { border-bottom: 0; }
+    .claim-table td.n { font-family: var(--font-mono); font-size: 12.5px; white-space: nowrap; }
+    .claim-table td.v { font-family: var(--font-mono); font-size: 12.5px; word-break: break-word; }
+    .claim-table td.note { color: var(--text-2); font-size: 12px; }
+
+    .scroll-x { overflow-x: auto; }
+  </style>
+</head>
+<body>
+  <header id="site-header" class="topbar"></header>
+
+  <main class="container">
+    <section class="hero">
+      <span class="badge">Security · Auth</span>
+      <h1>JWT Decoder, Claims Inspector &amp; Expiry Checker</h1>
+      <p>Paste a JSON Web Token to decode its header and payload entirely in your browser, read <code>exp</code>, <code>iat</code> and <code>nbf</code> in local time, and surface risky algorithm and claim patterns. Nothing is sent anywhere.</p>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <h2>Token input <span id="seg-count">—</span></h2>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button id="btn-sample" class="btn" type="button">Reset sample</button>
+          <button id="btn-paste" class="btn" type="button">Paste</button>
+          <button id="btn-copy-token" class="btn" type="button">Copy token</button>
+          <button id="btn-clear" class="btn" type="button">Clear</button>
+        </div>
+      </div>
+
+      <label class="label" for="jwt-input">Raw JWT — a leading <code>Bearer </code>, line breaks and stray whitespace are stripped automatically</label>
+      <textarea id="jwt-input" class="input mono" rows="5" spellcheck="false" autocapitalize="off" autocomplete="off"
+        style="resize:vertical;min-height:96px;font-size:13px;line-height:1.65;word-break:break-all"
+        placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.signature"></textarea>
+
+      <div class="chip-row" id="presets" style="margin-top:12px"></div>
+
+      <div id="parse-status" style="margin-top:14px;font-size:13.5px"></div>
+
+      <div id="status-row" class="status-row" hidden>
+        <span id="expiry-pill" class="jwt-pill"></span>
+        <span id="expiry-note" style="font-size:13px;color:var(--text-2)"></span>
+      </div>
+    </section>
+
+    <section class="panel" id="decode-panel" hidden>
+      <div class="split">
+        <div>
+          <div class="panel-head">
+            <h2>Decoded header <span id="header-meta"></span></h2>
+            <button id="btn-copy-header" class="btn" type="button">Copy</button>
+          </div>
+          <pre class="json" id="out-header"></pre>
+        </div>
+        <div>
+          <div class="panel-head">
+            <h2>Decoded payload <span id="payload-meta"></span></h2>
+            <button id="btn-copy-payload" class="btn" type="button">Copy</button>
+          </div>
+          <pre class="json" id="out-payload"></pre>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel" id="time-panel" hidden>
+      <div class="panel-head">
+        <h2>Lifetime &amp; timestamps</h2>
+        <span id="tz-label" class="mono" style="font-size:11.5px;color:var(--text-3)"></span>
+      </div>
+      <div class="kv" id="time-kv"></div>
+      <div class="bar" id="life-bar"><i></i></div>
+      <div id="bar-caption" style="font-size:12px;color:var(--text-3)"></div>
+      <div class="tl" id="time-list" style="margin-top:16px"></div>
+    </section>
+
+    <section class="panel" id="claims-panel" hidden>
+      <div class="panel-head">
+        <h2>Claims inspector <span id="claim-count"></span></h2>
+        <button id="btn-copy-decoded" class="btn btn-primary" type="button">Copy decoded JSON</button>
+      </div>
+      <div class="scroll-x">
+        <table class="claim-table">
+          <thead>
+            <tr><th>Claim</th><th>Value</th><th>Interpretation</th></tr>
+          </thead>
+          <tbody id="claim-rows"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel" id="findings-panel" hidden>
+      <div class="panel-head">
+        <h2>Algorithm &amp; claim checks <span id="finding-summary"></span></h2>
+        <button id="btn-copy-findings" class="btn" type="button">Copy report</button>
+      </div>
+      <div class="findings" id="findings"></div>
+    </section>
+
+    <section class="panel" id="sig-panel" hidden>
+      <div class="panel-head">
+        <h2>Signature <span id="sig-meta"></span></h2>
+        <button id="btn-copy-sig" class="btn" type="button">Copy signature</button>
+      </div>
+      <div class="kv" id="sig-kv"></div>
+
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">
+        <input id="secret-input" class="input mono" type="text" spellcheck="false" autocomplete="off"
+          placeholder="HMAC secret to verify HS256 / HS384 / HS512 offline"
+          style="flex:1;min-width:240px" />
+        <button id="btn-verify" class="btn" type="button">Verify signature</button>
+      </div>
+      <div id="verify-result" style="margin-top:10px;font-size:13px;color:var(--text-2)">
+        Enter the shared secret to run a local HMAC check. The secret never leaves this tab.
+      </div>
+    </section>
+
+    <section id="affiliate-slot" class="affiliate-slot" data-tags="jwt,auth,security,dev,json"></section>
+
+    <section class="faq">
+      <details open>
+        <summary>Is my token uploaded anywhere when I decode it?</summary>
+        <p>No. Base64URL decoding, JSON parsing, timestamp maths and the optional HMAC check all run in this tab using the browser's own <code>atob</code>, <code>JSON</code> and <code>crypto.subtle</code> APIs. There is no network request and no analytics call carrying token data — paste production tokens with that in mind anyway and prefer short-lived ones.</p>
+      </details>
+      <details>
+        <summary>Why does a decoded signature stay unverified, and which algorithms are risky?</summary>
+        <p>A JWT signature can only be verified with the issuing key, so decoding alone never proves authenticity. This page verifies HS256/HS384/HS512 offline when you supply the shared secret. Treat <code>alg: none</code> (unsigned), header key-injection fields such as <code>jku</code>/<code>x5u</code>/<code>jwk</code>, missing <code>exp</code>, and year-long lifetimes as red flags, and always enforce the expected algorithm server-side to block algorithm-confusion attacks.</p>
+      </details>
+    </section>
+  </main>
+
+  <footer id="site-footer"></footer>
+
+  <script>
+    (function () {
+      "use strict";
+
+      var $ = function (id) { return document.getElementById(id); };
+
+      var els = {
+        input: $("jwt-input"),
+        presets: $("presets"),
+        parseStatus: $("parse-status"),
+        segCount: $("seg-count"),
+        statusRow: $("status-row"),
+        pill: $("expiry-pill"),
+        note: $("expiry-note"),
+        decodePanel: $("decode-panel"),
+        timePanel: $("time-panel"),
+        claimsPanel: $("claims-panel"),
+        findingsPanel: $("findings-panel"),
+        sigPanel: $("sig-panel"),
+        outHeader: $("out-header"),
+        outPayload: $("out-payload"),
+        headerMeta: $("header-meta"),
+        payloadMeta: $("payload-meta"),
+        tzLabel: $("tz-label"),
+        timeKv: $("time-kv"),
+        timeList: $("time-list"),
+        bar: $("life-bar"),
+        barFill: $("life-bar").firstElementChild,
+        barCaption: $("bar-caption"),
+        claimRows: $("claim-rows"),
+        claimCount: $("claim-count"),
+        findings: $("findings"),
+        findingSummary: $("finding-summary"),
+        sigMeta: $("sig-meta"),
+        sigKv: $("sig-kv"),
+        secret: $("secret-input"),
+        verifyResult: $("verify-result")
+      };
+
+      var TZ = "UTC";
+      try { TZ = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"; } catch (_) {}
+      els.tzLabel.textContent = "Reference clock: " + TZ;
+
+      /* ---------------------------------------------------------------- utils */
+
+      function esc(s) {
+        return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      }
+
+      function b64urlToBytes(seg) {
+        var s = String(seg).replace(/-/g, "+").replace(/_/g, "/");
+        if (/[^A-Za-z0-9+/=]/.test(s)) throw new Error("non-base64url character");
+        while (s.length % 4 !== 0) s += "=";
+        var bin = atob(s);
+        var bytes = new Uint8Array(bin.length);
+        for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        return bytes;
+      }
+
+      function b64urlToString(seg) {
+        var bytes = b64urlToBytes(seg);
+        if (typeof TextDecoder !== "undefined") return new TextDecoder("utf-8", { fatal: false }).decode(bytes);
+        var out = "";
+        for (var i = 0; i < bytes.length; i++) out += String.fromCharCode(bytes[i]);
+        return decodeURIComponent(escape(out));
+      }
+
+      function b64urlEncode(obj) {
+        var bytes = new TextEncoder().encode(JSON.stringify(obj));
+        var bin = "";
+        for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+        return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+      }
+
+      function bytesToHex(bytes, limit) {
+        var n = Math.min(bytes.length, limit || bytes.length);
+        var out = [];
+        for (var i = 0; i < n; i++) {
+          out.push((bytes[i] < 16 ? "0" : "") + bytes[i].toString(16));
+        }
+        return out.join(" ") + (bytes.length > n ? " …" : "");
+      }
+
+      function tsToMs(v) {
+        if (typeof v === "number" && isFinite(v)) return v > 1e11 ? v : v * 1000;
+        if (typeof v === "string") {
+          if (/^\d+$/.test(v.trim())) {
+            var n = Number(v.trim());
+            return n > 1e11 ? n : n * 1000;
+          }
+          var d = Date.parse(v);
+          if (!isNaN(d)) return d;
+        }
+        return null;
+      }
+
+      function fmtLocal(ms) {
+        try {
+          return new Date(ms).toLocaleString(undefined, {
+            year: "numeric", month: "short", day: "2-digit",
+            hour: "2-digit", minute: "2-digit", second: "2-digit"
+          });
+        } catch (_) { return new Date(ms).toString(); }
+      }
+
+      function fmtUtc(ms) {
+        return new Date(ms).toISOString().replace("T", " ").replace(/\.\d+Z$/, " UTC");
+      }
+
+      function rel(ms) {
+        var diff = ms - Date.now();
+        var abs = Math.abs(diff);
+        var sec = Math.round(abs / 1000);
+        var out;
+        if (sec < 45) out = sec + "s";
+        else if (sec < 2700) out = Math.round(sec / 60) + " min";
+        else if (sec < 79200) out = Math.round(sec / 3600) + " h";
+        else if (sec < 2419200) out = Math.round(sec / 86400) + " days";
+        else if (sec < 31536000) out = (abs / 2629746000).toFixed(1) + " months";
+        else out = (abs / 31536000000).toFixed(1) + " years";
+        return diff >= 0 ? "in " + out : out + " ago";
+      }
+
+      function truncate(s, n) {
+        s = String(s);
+        return s.length > n ? s.slice(0, n) + "…" : s;
+      }
+
+      function highlight(obj) {
+        var json = esc(JSON.stringify(obj, null, 2));
+        return json.replace(
+          /("(?:\\.|[^"\\])*")(\s*:)?|\b(true|false|null)\b|(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)/g,
+          function (m, str, colon, lit, num) {
+            if (str) {
+              return colon
+                ? '<span style="color:var(--text)">' + str + "</span>" + colon
+                : '<span style="color:var(--ok)">' + str + "</span>";
+            }
+            if (lit) return '<span style="color:var(--warn)">' + lit + "</span>";
+            if (num) return '<span style="color:#a78bfa">' + num + "</span>";
+            return m;
+          }
+        );
+      }
+
+      /* --------------------------------------------------------------- samples */
+
+      var FAKE_SIG = "qA7mZ3tXkR9pLbV2sNfH6yWcE1uJdG4oK8iTrP0aQsM";
+      var FAKE_RSA_SIG = "Zk3lP0rTq7mBv2XnC5hJ8sYwE1uDfG6aK9iLrP4tNsQ0bVxHmCyWdAoUe7gRj1lFk5pSzX2nTqBvM8hJcY3rD0aN";
+
+      function nowSec() { return Math.floor(Date.now() / 1000); }
+
+      function sampleToken() {
+        var t = nowSec();
+        var header = { alg: "HS256", typ: "JWT", kid: "devkit-key-01" };
+        var payload = {
+          iss: "https://auth.devkit-foundry.test",
+          sub: "usr_10482",
+          aud: "devkit-api",
+          role: "admin",
+          scope: "tools:read tools:write",
+          iat: t - 3600,
+          nbf: t - 3600,
+          exp: t + 518400,
+          jti: "jti_" + Math.random().toString(36).slice(2, 10)
+        };
+        return { token: b64urlEncode(header) + "." + b64urlEncode(payload) + "." + FAKE_SIG, label: "Active session" };
+      }
+
+      function buildPresets() {
+        var t = nowSec();
+        return [
+          sampleToken(),
+          {
+            label: "Expired 2 h ago",
+            token: b64urlEncode({ alg: "HS256", typ: "JWT" }) + "." + b64urlEncode({
+              iss: "https://auth.devkit-foundry.test",
+              sub: "usr_20871",
+              aud: "devkit-api",
+              iat: t - 93600,
+              exp: t - 7200
+            }) + "." + FAKE_SIG
+          },
+          {
+            label: "Not yet valid (nbf)",
+            token: b64urlEncode({ alg: "HS256", typ: "JWT", kid: "devkit-key-01" }) + "." + b64urlEncode({
+              iss: "https://auth.devkit-foundry.test",
+              sub: "usr_33110",
+              aud: "devkit-api",
+              iat: t - 60,
+              nbf: t + 3600,
+              exp: t + 86400
+            }) + "." + FAKE_SIG
+          },
+          {
+            label: "alg: none",
+            token: b64urlEncode({ alg: "none", typ: "JWT" }) + "." + b64urlEncode({
+              iss: "https://auth.devkit-foundry.test",
+              sub: "usr_90001",
+              role: "admin",
+              iat: t - 120,
+              exp: t + 604800
+            }) + "."
+          },
+          {
+            label: "RS256 + jku header",
+            token: b64urlEncode({
+              alg: "RS256",
+              typ: "JWT",
+              kid: "2024-09",
+              jku: "https://cdn.mirror-assets.test/jwks.json"
+            }) + "." + b64urlEncode({
+              iss: "https://auth.devkit-foundry.test",
+              sub: "svc_billing",
+              aud: ["devkit-api", "billing-api"],
+              iat: t - 300,
+              exp: t + 900
+            }) + "." + FAKE_RSA_SIG
+          },
+          {
+            label: "No exp, HS512",
+            token: b64urlEncode({ alg: "HS512", typ: "JWT" }) + "." + b64urlEncode({
+              iss: "https://legacy.devkit-foundry.test",
+              sub: "usr_55102",
+              scope: "reports:read",
+              iat: t - 34560000
+            }) + "." + FAKE_SIG
+          }
+        ];
+      }
+
+      /* ----------------------------------------------------------------- parse */
+
+      var TIME_CLAIMS = {
+        exp: "Expiry — token must be rejected after this instant",
+        iat: "Issued at — when the issuer minted the token",
+        nbf: "Not before — token must be rejected before this instant",
+        auth_time: "Authentication time of the end user",
+        updated_at: "Last credential update",
+        created_at: "Credential creation time",
+        iat_ms: "Issued at (millisecond form)"
+      };
+
+      var KNOWN_ALGS = ["HS256", "HS384", "HS512", "RS256", "RS384", "RS512", "ES256", "ES384", "ES512", "PS256", "PS384", "PS512", "EdDSA"];
+      var HMAC_ALGS = { HS256: "SHA-256", HS384: "SHA-384", HS512: "SHA-512" };
+
+      function parse(raw) {
+        var cleaned = String(raw || "").replace(/^\s*Bearer\s+/i, "").replace(/\s+/g, "");
+        if (!cleaned) return { error: "empty" };
+        var parts = cleaned.split(".");
+        if (parts.length === 5) {
+          return { error: "This is a 5-segment JWE (encrypted token). This inspector handles signed 3-segment JWTs only — the payload of a JWE is ciphertext and cannot be read without the decryption key." };
+        }
+        if (parts.length !== 3) {
+          return { error: "Expected 3 dot-separated segments (header.payload.signature) but found " + parts.length + "." };
+        }
+
+        var headerRes = decodeJson(parts[0], "Header");
+        if (headerRes.error) return { error: headerRes.error };
+        var payloadRes = decodeJson(parts[1], "Payload");
+        if (payloadRes.error) return { error: payloadRes.error };
+
+        var sigBytes = new Uint8Array(0);
+        var sigErr = null;
+        if (parts[2]) {
+          try { sigBytes = b64urlToBytes(parts[2]); } catch (e) { sigErr = "Signature segment is not valid Base64URL."; }
+        }
+
+        return {
+          token: cleaned,
+          parts: parts,
+          header: headerRes.value,
+          payload: payloadRes.value,
+          sigBytes: sigBytes,
+          sigErr: sigErr
+        };
+      }
+
+      function decodeJson(seg, label) {
+        var text;
+        try { text = b64urlToString(seg); }
+        catch (e) { return { error: label + " is not valid Base64URL." }; }
+        if (!text.trim()) return { error: label + " is empty after decoding." };
+        try {
+          var v = JSON.parse(text);
+          if (v === null || typeof v !== "object") return { error: label + " decoded to a " + typeof v + ", not a JSON object." };
+          return { value: v };
+        } catch (e) {
+          return { error: label + " is not valid JSON: " + truncate(text, 100) };
+        }
+      }
+
+      /* --------------------------------------------------------------- analyse */
+
+      function statusOf(payload) {
+        var now = Date.now();
+        var exp = tsToMs(payload.exp);
+        var nbf = tsToMs(payload.nbf);
+        if (nbf !== null && now < nbf) {
+          return { cls: "warn", text: "Not yet valid · valid " + rel(nbf), note: "The nbf (not before) claim is in the future, so a compliant verifier rejects this token right now." };
+        }
+        if (exp === null) {
+          return { cls: "warn", text: "No expiry claim", note: "Without exp the token stays valid until the issuer revokes it — a long-lived credential risk." };
+        }
+        if (now >= exp) {
+          return { cls: "err", text: "Expired · " + rel(exp), note: "A verifier that checks exp must reject this token. Anything still accepting it has a broken clock or a skipped check." };
+        }
+        return { cls: "ok", text: "Active · expires " + rel(exp), note: "exp is in the future by " + rel(exp).replace(/^in\s+/, "") + "." };
+      }
+
+      function analyse(t) {
+        var h = t.header || {};
+        var p = t.payload || {};
+        var alg = typeof h.alg === "string" ? h.alg : "";
+        var algLower = alg.trim().toLowerCase();
+        var out = [];
+
+        function add(sev, title, detail) { out.push({ sev: sev, title: title, detail: detail }); }
+
+        if (!alg) {
+          add("critical", "Missing alg header", "The header has no algorithm. A verifier that falls back to a default is open to algorithm-confusion attacks.");
+        } else if (algLower === "none") {
+          add("critical", "Unsigned token (alg: none)", "An alg of \"none\" declares the token unverified. Any service that accepts it trusts attacker-supplied claims verbatim.");
+        } else if (KNOWN_ALGS.indexOf(alg) === -1) {
+          add("warn", "Unknown algorithm \"" + alg + "\"", "Not a registered JWS algorithm. Pin an explicit allow-list server-side instead of trusting this value.");
+        } else if (HMAC_ALGS[alg]) {
+          add("info", "Symmetric " + alg + " — shared-secret HMAC", "One secret both signs and verifies, so every verifier can also mint tokens. Use a random secret of at least " + (alg === "HS256" ? "32" : alg === "HS384" ? "48" : "64") + " bytes and rotate it per environment.");
+        } else {
+          add("ok", "Asymmetric " + alg + " signature", "Public-key verification: verifiers only need the public key, which is the safer default for distributed services.");
+        }
+
+        if (!t.parts[2]) {
+          add("critical", "Empty signature segment", "The third segment is empty — there is no cryptographic proof attached to these claims.");
+        } else if (t.sigErr) {
+          add("critical", "Unreadable signature", t.sigErr);
+        }
+
+        ["jku", "x5u", "jwk", "x5c"].forEach(function (k) {
+          if (h[k]) {
+            add("critical", "Key-injection header \"" + k + "\"", "This field points the verifier at a key source chosen by the token itself. Ignore it and resolve keys only from a trusted local store.");
+          }
+        });
+
+        if (h.crit) {
+          add("warn", "Critical header extensions present", "A crit array means the verifier must understand and enforce every listed extension; unenforced entries are a signature-stripping risk.");
+        }
+
+        if (!h.typ) {
+          add("info", "No typ header", "typ is absent. Harmless for most servers, but it removes a cheap cross-token-type confusion guard.");
+        }
+
+        if (typeof p.exp === "undefined") {
+          add("warn", "No expiry claim", "exp is missing, so the token never ages out. Add exp and keep access tokens to minutes, not months.");
+        } else {
+          var exp = tsToMs(p.exp);
+          var iat = tsToMs(p.iat);
+          if (exp === null) {
+            add("warn", "exp is not a numeric timestamp", "RFC 7519 defines exp as NumericDate seconds since the epoch; the current value cannot be checked reliably.");
+          } else if (Date.now() >= exp) {
+            add("warn", "Token already expired", "exp resolves to " + fmtLocal(exp) + " (" + rel(exp) + "). Re-check that your client refreshes instead of replaying a dead token.");
+          } else if (iat !== null && exp > iat && exp - iat > 31536000000) {
+            add("warn", "Lifetime longer than one year", "Issued-to-expiry span is " + (Math.round((exp - iat) / 86400000)) + " days. Long-lived bearer tokens widen the blast radius of any leak.");
+          }
+        }
+
+        var nbfMs = tsToMs(p.nbf);
+        var expMs = tsToMs(p.exp);
+        if (nbfMs !== null && expMs !== null && nbfMs > expMs) {
+          add("critical", "nbf is later than exp", "The validity window is inverted, so no instant satisfies both claims. This token can never be valid.");
+        } else if (nbfMs !== null && Date.now() < nbfMs) {
+          add("warn", "Token is not valid yet", "nbf resolves to " + fmtLocal(nbfMs) + " (" + rel(nbfMs) + "). A compliant verifier must reject it until then.");
+        }
+        var iatMs = tsToMs(p.iat);
+        if (iatMs !== null && iatMs > Date.now() + 300000) {
+          add("warn", "iat is in the future", "Issued-at sits " + rel(iatMs) + ". Clock skew or a forged timestamp — either way, treat it as untrusted.");
+        }
+        if (nbfMs !== null && iatMs !== null && nbfMs < iatMs - 1000) {
+          add("info", "nbf precedes iat", "The token claims validity before it was issued. Usually harmless, occasionally a sign of hand-built claims.");
+        }
+
+        var roleish = ["role", "roles", "admin", "is_admin", "scope", "scopes", "permissions", "groups", "entitlements"];
+        var found = roleish.filter(function (k) { return Object.prototype.hasOwnProperty.call(p, k); });
+        if (found.length) {
+          add("info", "Authorization claims in payload", "Contains " + found.join(", ") + ". The payload is only Base64URL — readable by anyone holding the token — so never place secrets or PII in it.");
+        }
+
+        if (typeof p.aud === "undefined") {
+          add("warn", "No audience claim", "Without aud, a token minted for one service is replayable against any other service that shares the signing key.");
+        }
+        if (typeof p.iss === "undefined") {
+          add("info", "No issuer claim", "iss is absent, so verifiers cannot pin the expected identity provider.");
+        }
+
+        var isAsym = algLower.indexOf("rs") === 0 || algLower.indexOf("es") === 0 || algLower.indexOf("ps") === 0 || algLower === "eddsa";
+        if (isAsym && !h.kid) {
+          add("warn", "No kid on an asymmetric token", "Without a key id, verifiers must try every known key — that is where JWT confusion bugs and unbounded verification cost creep in.");
+        }
+
+        var crit = out.filter(function (f) { return f.sev === "critical"; }).length;
+        var warn = out.filter(function (f) { return f.sev === "warn"; }).length;
+        return { findings: out, critical: crit, warn: warn };
+      }
+
+      /* ---------------------------------------------------------------- render */
+
+      var last = null;
+
+      function showError(msg) {
+        last = null;
+        els.parseStatus.innerHTML = '<span class="status-err">' + esc(msg) + "</span>";
+        els.segCount.textContent = "—";
+        els.statusRow.hidden = true;
+        els.decodePanel.hidden = true;
+        els.timePanel.hidden = true;
+        els.claimsPanel.hidden = true;
+        els.findingsPanel.hidden = true;
+        els.sigPanel.hidden = true;
+        els.outHeader.textContent = "";
+        els.outPayload.textContent = "";
+        els.claimRows.innerHTML = "";
+        els.findings.innerHTML = "";
+        els.timeKv.innerHTML = "";
+        els.timeList.innerHTML = "";
+        els.sigKv.innerHTML = "";
+        els.verifyResult.textContent = "";
+        els.verifyResult.style.color = "var(--text-2)";
+      }
+
+      function render() {
+        var parsed = parse(els.input.value);
+        if (parsed.error) {
+          if (parsed.error === "empty") {
+            showError("Paste a JWT to decode it. The sample token above is loaded automatically on first visit.");
+            els.segCount.textContent = "empty";
+            return;
+          }
+          showError(parsed.error);
+          return;
+        }
+
+        last = parsed;
+        var h = parsed.header;
+        var p = parsed.payload;
+        var alg = typeof h.alg === "string" ? h.alg : "(none)";
+
+        els.segCount.textContent = "3 segments · " + parsed.token.length + " chars";
+        els.parseStatus.innerHTML = '<span class="status-ok">Decoded locally.</span> Header, payload and signature were parsed without any network call.';
+
+        /* status pill */
+        var st = statusOf(p);
+        els.statusRow.hidden = false;
+        els.pill.className = "jwt-pill " + st.cls;
+        els.pill.textContent = st.text;
+        els.note.textContent = st.note;
+
+        /* decoded blocks */
+        els.decodePanel.hidden = false;
+        els.outHeader.innerHTML = highlight(h);
+        els.outPayload.innerHTML = highlight(p);
+        els.headerMeta.textContent = Object.keys(h).length + " fields";
+        els.payloadMeta.textContent = Object.keys(p).length + " claims";
+
+        renderTimes(p);
+        renderClaims(p);
+        renderFindings(analyse(parsed));
+        renderSignature(parsed, alg);
+        resetVerify(alg);
+      }
+
+      function renderTimes(p) {
+        els.timePanel.hidden = false;
+
+        var exp = tsToMs(p.exp);
+        var iat = tsToMs(p.iat);
+        var nbf = tsToMs(p.nbf);
+
+        var cells = [
+          { k: "Now (local)", v: fmtLocal(Date.now()) },
+          { k: "Time zone", v: TZ }
+        ];
+
+        if (exp !== null) cells.push({ k: "Expires", v: rel(exp) });
+        if (iat !== null) cells.push({ k: "Token age", v: rel(iat).replace(/^in\s+/, "in the future by ") });
+
+        els.timeKv.innerHTML = cells.map(function (c) {
+          return '<div class="cell"><div class="k">' + esc(c.k) + '</div><div class="v">' + esc(c.v) + "</div></div>";
+        }).join("");
+
+        var rows = [];
+        if (iat !== null) rows.push(["iat", "Issued at", iat]);
+        if (nbf !== null) rows.push(["nbf", "Not before", nbf]);
+        if (exp !== null) rows.push(["exp", "Expires", exp]);
+
+        if (!rows.length) {
+          els.timeList.innerHTML = '<div class="tl-row"><span class="k">No time claims</span><span class="v" style="color:var(--text-3)">This token carries no exp, iat or nbf claim.</span></div>';
+          els.bar.className = "bar warn";
+          els.barFill.style.width = "0%";
+          els.barCaption.textContent = "No validity window to plot.";
+          return;
+        }
+
+        els.timeList.innerHTML = rows.map(function (r) {
+          return '<div class="tl-row">' +
+            '<span class="k mono">' + r[1] + "</span>" +
+            '<span class="v">' + esc(fmtLocal(r[2])) +
+            ' <span class="rel" data-rel="' + r[0] + '">· ' + esc(rel(r[2])) + "</span><br>" +
+            '<span class="rel">' + esc(fmtUtc(r[2])) + "</span></span>" +
+            "</div>";
+        }).join("");
+
+        drawBar(iat, nbf, exp);
+      }
+
+      function drawBar(iat, nbf, exp) {
+        if (exp === null) {
+          els.bar.className = "bar warn";
+          els.barFill.style.width = "0%";
+          els.barCaption.textContent = "No exp claim — there is no expiry to count down to.";
+          return;
+        }
+        var now = Date.now();
+        var start = iat !== null && iat < exp ? iat : (nbf !== null && nbf < exp ? nbf : null);
+        if (start === null || exp <= start) {
+          var past = now >= exp;
+          els.bar.className = "bar " + (past ? "err" : "ok");
+          els.barFill.style.width = past ? "100%" : "0%";
+          els.barCaption.textContent = past ? "Expired " + rel(exp) + "." : "Valid for " + rel(exp).replace(/^in\s+/, "") + ".";
+          return;
+        }
+        var total = exp - start;
+        var elapsed = Math.min(Math.max(now - start, 0), total);
+        var pct = total > 0 ? (elapsed / total) * 100 : 100;
+        var expired = now >= exp;
+        els.bar.className = "bar " + (expired ? "err" : pct > 80 ? "warn" : "ok");
+        els.barFill.style.width = (expired ? 100 : pct).toFixed(2) + "%";
+        var windowTxt = iat !== null && iat === start ? "issued → expiry window" : "nbf → expiry window";
+        els.barCaption.textContent = expired
+          ? "Past the end of the " + windowTxt + " — expired " + rel(exp) + "."
+          : pct.toFixed(1) + "% of the " + windowTxt + " consumed · " + rel(exp).replace(/^in\s+/, "") + " remaining.";
+      }
+
+      function renderClaims(p) {
+        els.claimsPanel.hidden = false;
+        var keys = Object.keys(p);
+        els.claimCount.textContent = keys.length + (keys.length === 1 ? " claim" : " claims");
+
+        if (!keys.length) {
+          els.claimRows.innerHTML = '<tr><td colspan="3" style="color:var(--text-3)">The payload object is empty.</td></tr>';
+          return;
+        }
+
+        els.claimRows.innerHTML = keys.map(function (k) {
+          var v = p[k];
+          var shown;
+          if (typeof v === "string") shown = v;
+          else shown = JSON.stringify(v);
+          var note;
+
+          if (TIME_CLAIMS[k]) {
+            var ms = tsToMs(v);
+            note = TIME_CLAIMS[k];
+            if (ms !== null) note += " · " + fmtLocal(ms) + " (" + rel(ms) + ")";
+            else note += " · value is not a usable timestamp";
+          } else if (k === "aud") {
+            note = Array.isArray(v) ? "Audience list (" + v.length + " entries) — verifiers must match one of them." : "Expected audience of this token.";
+          } else if (k === "iss") {
+            note = "Issuer identifier — pin this to your identity provider.";
+          } else if (k === "sub") {
+            note = "Subject — the principal this token speaks for.";
+          } else if (k === "role" || k === "roles" || k === "groups" || k === "permissions") {
+            note = "Authorization claim — enforce it server-side, never in the browser.";
+          } else if (k === "jti") {
+            note = "Unique token id — use it for replay detection and revocation lists.";
+          } else if (k === "scope" || k === "scp") {
+            var n = typeof v === "string" ? v.trim().split(/\s+/).filter(Boolean).length : (Array.isArray(v) ? v.length : 1);
+            note = "OAuth scope grant (" + n + " " + (n === 1 ? "entry" : "entries") + ").";
+          } else if (typeof v === "number") {
+            note = /^\d{10}$|^\d{13}$/.test(String(v)) ? "Numeric date-like value — treat with caution outside known claims." : "Number.";
+          } else if (typeof v === "boolean") {
+            note = "Boolean flag.";
+          } else if (Array.isArray(v)) {
+            note = "Array (" + v.length + " items).";
+          } else if (v && typeof v === "object") {
+            note = "Nested object (" + Object.keys(v).length + " keys).";
+          } else {
+            note = "Custom claim.";
+          }
+
+          return "<tr>" +
+            '<td class="n">' + esc(k) + "</td>" +
+            '<td class="v">' + esc(truncate(shown, 400)) + "</td>" +
+            '<td class="note">' + esc(note) + "</td>" +
+            "</tr>";
+        }).join("");
+      }
+
+      function renderFindings(result) {
+        els.findingsPanel.hidden = false;
+        var f = result.findings;
+        var bits = [];
+        if (result.critical) bits.push(result.critical + " critical");
+        if (result.warn) bits.push(result.warn + " warning" + (result.warn === 1 ? "" : "s"));
+        if (!bits.length) {
+          var notes = f.filter(function (x) { return x.sev === "info"; }).length;
+          bits.push("no critical issues");
+          if (notes) bits.push(notes + " note" + (notes === 1 ? "" : "s"));
+        }
+        els.findingSummary.textContent = bits.join(" · ");
+
+        if (!f.length) {
+          els.findings.innerHTML = '<div class="finding"><span class="sev ok">pass</span><div class="body"><strong>No issues detected</strong><span>The header and claim set match common safe patterns.</span></div></div>';
+          return;
+        }
+
+        var order = { critical: 0, warn: 1, info: 2, ok: 3 };
+        f.sort(function (a, b) { return order[a.sev] - order[b.sev]; });
+
+        els.findings.innerHTML = f.map(function (item) {
+          return '<div class="finding">' +
+            '<span class="sev ' + item.sev + '">' + item.sev + "</span>" +
+            '<div class="body"><strong>' + esc(item.title) + "</strong><span>" + esc(item.detail) + "</span></div>" +
+            "</div>";
+        }).join("");
+      }
+
+      function renderSignature(t, alg) {
+        els.sigPanel.hidden = false;
+        var sig = t.sigBytes;
+        var hex = sig.length ? bytesToHex(sig, 32) : "—";
+        els.sigMeta.textContent = sig.length + " bytes";
+
+        els.sigKv.innerHTML = [
+          { k: "Algorithm", v: alg },
+          { k: "Signature length", v: sig.length + " bytes (" + sig.length * 8 + " bits)" },
+          { k: "Key id (kid)", v: t.header.kid ? String(t.header.kid) : "not present" },
+          { k: "Signature hex", v: hex }
+        ].map(function (c) {
+          return '<div class="cell"><div class="k">' + esc(c.k) + '</div><div class="v">' + esc(c.v) + "</div></div>";
+        }).join("");
+      }
+
+      function resetVerify(alg) {
+        var isHmac = !!HMAC_ALGS[alg];
+        els.secret.disabled = !isHmac;
+        $("btn-verify").disabled = !isHmac;
+        if (!isHmac) {
+          els.secret.placeholder = "HMAC verification applies to HS256 / HS384 / HS512 only";
+          els.verifyResult.style.color = "var(--text-2)";
+          els.verifyResult.textContent = "This token is signed with " + alg + ". Verification needs the issuer's public key, so it cannot be proven from the token alone — check it server-side.";
+        } else if (els.secret.value) {
+          verify();
+        } else {
+          els.verifyResult.style.color = "var(--text-2)";
+          els.verifyResult.textContent = "Enter the shared secret to run a local HMAC check. The secret never leaves this tab.";
+        }
+      }
+
+      /* ----------------------------------------------------------------- verify */
+
+      var verifyToken = 0;
+
+      function verify() {
+        if (!last) return;
+        var alg = last.header && typeof last.header.alg === "string" ? last.header.alg : "";
+        var hash = HMAC_ALGS[alg];
+        if (!hash) return;
+
+        var secret = els.secret.value;
+        if (!secret) {
+          els.verifyResult.style.color = "var(--text-2)";
+          els.verifyResult.textContent = "Enter the shared secret to run a local HMAC check. The secret never leaves this tab.";
+          return;
+        }
+        if (!last.parts[2]) {
+          els.verifyResult.style.color = "var(--err)";
+          els.verifyResult.textContent = "The signature segment is empty — there is nothing to verify. An alg of " + alg + " with no signature is malformed.";
+          return;
+        }
+
+        var run = ++verifyToken;
+        els.verifyResult.style.color = "var(--text-2)";
+        els.verifyResult.textContent = "Checking HMAC-" + hash + "…";
+
+        var subtle = window.crypto && window.crypto.subtle;
+        if (!subtle) {
+          els.verifyResult.style.color = "var(--err)";
+          els.verifyResult.textContent = "This browser does not expose Web Crypto (crypto.subtle) on this page origin, so the HMAC check is unavailable. Serve the page over http://localhost or https:// to enable it.";
+          return;
+        }
+
+        var enc = new TextEncoder();
+        subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: hash }, false, ["verify"])
+          .then(function (key) {
+            return subtle.verify("HMAC", key, last.sigBytes, enc.encode(last.parts[0] + "." + last.parts[1]));
+          })
+          .then(function (ok) {
+            if (run !== verifyToken) return;
+            if (ok) {
+              els.verifyResult.style.color = "var(--ok)";
+              els.verifyResult.textContent = "Signature valid — this token was signed with the supplied secret (" + alg + ").";
+            } else {
+              els.verifyResult.style.color = "var(--err)";
+              els.verifyResult.textContent = "Signature mismatch — the secret does not match, the token was modified, or the sample signature is a placeholder.";
+            }
+          })
+          .catch(function (err) {
+            if (run !== verifyToken) return;
+            els.verifyResult.style.color = "var(--err)";
+            els.verifyResult.textContent = "HMAC check failed: " + (err && err.message ? err.message : "unknown error") + ".";
+          });
+      }
+
+      /* ------------------------------------------------------------------ wiring */
+
+      var presets = buildPresets();
+
+      els.presets.innerHTML = presets.map(function (p, i) {
+        return '<button class="chip" type="button" data-idx="' + i + '">' + esc(p.label) + "</button>";
+      }).join("");
+
+      els.presets.addEventListener("click", function (e) {
+        var btn = e.target.closest ? e.target.closest("button[data-idx]") : null;
+        if (!btn) return;
+        els.input.value = presets[Number(btn.dataset.idx)].token;
+        render();
+      });
+
+      $("btn-sample").addEventListener("click", function () {
+        els.input.value = sampleToken().token;
+        render();
+      });
+
+      $("btn-clear").addEventListener("click", function () {
+        els.input.value = "";
+        els.secret.value = "";
+        render();
+        els.input.focus();
+      });
+
+      $("btn-paste").addEventListener("click", function () {
+        if (!navigator.clipboard || !navigator.clipboard.readText) {
+          els.parseStatus.innerHTML = '<span class="status-err">Clipboard reads are blocked on this origin — paste with Ctrl/Cmd+V instead.</span>';
+          return;
+        }
+        navigator.clipboard.readText().then(function (text) {
+          if (text && text.trim()) {
+            els.input.value = text.trim();
+            render();
+          }
+        }).catch(function () {
+          els.parseStatus.innerHTML = '<span class="status-err">Clipboard permission was denied — paste with Ctrl/Cmd+V instead.</span>';
+        });
+      });
+
+      $("btn-copy-token").addEventListener("click", function (e) {
+        window.DFCopy(els.input.value.trim(), e.currentTarget);
+      });
+
+      $("btn-copy-header").addEventListener("click", function (e) {
+        if (!last) return;
+        window.DFCopy(JSON.stringify(last.header, null, 2), e.currentTarget);
+      });
+
+      $("btn-copy-payload").addEventListener("click", function (e) {
+        if (!last) return;
+        window.DFCopy(JSON.stringify(last.payload, null, 2), e.currentTarget);
+      });
+
+      $("btn-copy-decoded").addEventListener("click", function (e) {
+        if (!last) return;
+        window.DFCopy(JSON.stringify({ header: last.header, payload: last.payload }, null, 2), e.currentTarget);
+      });
+
+      $("btn-copy-sig").addEventListener("click", function (e) {
+        if (!last) return;
+        window.DFCopy(last.parts[2] || "", e.currentTarget);
+      });
+
+      $("btn-copy-findings").addEventListener("click", function (e) {
+        if (!last) return;
+        var r = analyse(last);
+        var lines = ["JWT inspection report", "Algorithm: " + (last.header.alg || "(none)")];
+        var exp = tsToMs(last.payload.exp);
+        lines.push("Expires: " + (exp === null ? "no exp claim" : fmtLocal(exp) + " (" + rel(exp) + ")"));
+        lines.push("");
+        r.findings.forEach(function (f) {
+          lines.push("[" + f.sev.toUpperCase() + "] " + f.title + " — " + f.detail);
+        });
+        window.DFCopy(lines.join("\n"), e.currentTarget);
+      });
+
+      $("btn-verify").addEventListener("click", verify);
+
+      var secretTimer = null;
+      els.secret.addEventListener("input", function () {
+        clearTimeout(secretTimer);
+        secretTimer = setTimeout(verify, 220);
+      });
+
+      var inputTimer = null;
+      els.input.addEventListener("input", function () {
+        clearTimeout(inputTimer);
+        inputTimer = setTimeout(render, 120);
+      });
+
+      /* live clock: keep countdowns honest without rebuilding the JSON blocks */
+      setInterval(function () {
+        if (!last) return;
+        var st = statusOf(last.payload);
+        els.pill.className = "jwt-pill " + st.cls;
+        els.pill.textContent = st.text;
+        els.note.textContent = st.note;
+
+        var exp = tsToMs(last.payload.exp);
+        var iat = tsToMs(last.payload.iat);
+        var nbf = tsToMs(last.payload.nbf);
+        var map = { exp: exp, iat: iat, nbf: nbf };
+        var spans = els.timeList.querySelectorAll("[data-rel]");
+        for (var i = 0; i < spans.length; i++) {
+          var key = spans[i].getAttribute("data-rel");
+          if (map[key] !== null && map[key] !== undefined) spans[i].textContent = "· " + rel(map[key]);
+        }
+        drawBar(iat, nbf, exp);
+      }, 1000);
+
+      /* boot: preload the sample so output is visible immediately */
+      els.input.value = presets[0].token;
+      render();
+    })();
+  </script>
+</body>
+</html>

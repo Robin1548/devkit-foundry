@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Cron Expression Builder &amp; Next-Run Simulator — DevKit Foundry</title>
+  <meta name="description" content="Validate 5-field cron expressions, translate schedules into readable English, and preview the next 8 execution timestamps locally." />
+  <link rel="stylesheet" href="../assets/style.css" />
+  <script defer src="../assets/shared.js"></script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "Cron Expression Builder & Next-Run Simulator",
+    "applicationCategory": "DeveloperApplication",
+    "operatingSystem": "Any",
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+  }
+  </script>
+</head>
+<body>
+  <header id="site-header" class="topbar"></header>
+  <main class="container">
+    <section class="hero">
+      <span class="badge">DevOps · Automation</span>
+      <h1>Cron Expression Builder &amp; Simulator</h1>
+      <p>Inspect 5-field UNIX cron expressions instantly, verify syntax, and simulate upcoming run times in your local timezone and UTC.</p>
+    </section>
+
+    <section class="panel">
+      <label class="label" for="cron-input">Cron Expression (minute hour day-of-month month day-of-week)</label>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <input id="cron-input" class="input mono" style="flex:1;min-width:220px;font-size:18px" value="0 */2 * * *" />
+        <button id="copy-cron" class="btn btn-primary" type="button">Copy</button>
+      </div>
+      <div class="chip-row" style="margin-top:12px" id="presets"></div>
+
+      <div id="cron-status" style="margin-top:16px;font-size:14px"></div>
+      <div id="next-runs" class="stat-grid" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))"></div>
+    </section>
+
+    <section id="affiliate-slot" class="affiliate-slot" data-tags="cron,infra,dev"></section>
+
+    <section class="faq">
+      <details open>
+        <summary>Which cron syntax is supported?</summary>
+        <p>Standard 5-field POSIX cron: wildcards (*), step values (*/15), ranges (1-5), and comma-separated lists (0,30).</p>
+      </details>
+      <details>
+        <summary>Is day-of-week 0 Sunday?</summary>
+        <p>Yes. Both 0 and 7 map to Sunday, 1 is Monday, through 6 for Saturday.</p>
+      </details>
+    </section>
+  </main>
+  <footer id="site-footer"></footer>
+
+  <script>
+    const PRESETS = [
+      { label: "Every 15 min", expr: "*/15 * * * *" },
+      { label: "Every 2 hours", expr: "0 */2 * * *" },
+      { label: "Daily 03:00", expr: "0 3 * * *" },
+      { label: "Weekdays 09:00", expr: "0 9 * * 1-5" },
+      { label: "Weekly Sun 00:00", expr: "0 0 * * 0" },
+      { label: "Monthly 1st", expr: "0 0 1 * *" }
+    ];
+
+    const input = document.getElementById("cron-input");
+    const statusEl = document.getElementById("cron-status");
+    const runsEl = document.getElementById("next-runs");
+    const presetsEl = document.getElementById("presets");
+
+    presetsEl.innerHTML = PRESETS.map(p => `<button class="chip" type="button" data-expr="${p.expr}">${p.label}</button>`).join("");
+    presetsEl.querySelectorAll("button").forEach(b => b.addEventListener("click", () => {
+      input.value = b.dataset.expr;
+      evaluate();
+    }));
+
+    document.getElementById("copy-cron").addEventListener("click", e => window.DFCopy(input.value.trim(), e.target));
+
+    function parseField(field, min, max, isDow) {
+      const set = new Set();
+      for (const part of field.split(",")) {
+        const [rangePart, stepPart] = part.split("/");
+        const step = stepPart ? parseInt(stepPart, 10) : 1;
+        if (!Number.isInteger(step) || step <= 0) return null;
+        let start = min, end = max;
+        if (rangePart !== "*") {
+          if (rangePart.includes("-")) {
+            const [a, b] = rangePart.split("-").map(x => parseInt(x, 10));
+            if (!Number.isInteger(a) || !Number.isInteger(b) || a > b) return null;
+            start = a; end = b;
+          } else {
+            const v = parseInt(rangePart, 10);
+            if (!Number.isInteger(v)) return null;
+            start = v; end = stepPart ? max : v;
+          }
+        }
+        if (start < min || end > (isDow ? 7 : max)) return null;
+        for (let i = start; i <= end; i += step) set.add(isDow && i === 7 ? 0 : i);
+      }
+      return set;
+    }
+
+    function evaluate() {
+      const parts = input.value.trim().split(/\s+/);
+      if (parts.length !== 5) {
+        statusEl.innerHTML = `<span class="status-err">Invalid format: expected exactly 5 space-separated fields.</span>`;
+        runsEl.innerHTML = "";
+        return;
+      }
+      const mins = parseField(parts[0], 0, 59, false);
+      const hrs = parseField(parts[1], 0, 23, false);
+      const doms = parseField(parts[2], 1, 31, false);
+      const mons = parseField(parts[3], 1, 12, false);
+      const dows = parseField(parts[4], 0, 6, true);
+      if (!mins || !hrs || !doms || !mons || !dows) {
+        statusEl.innerHTML = `<span class="status-err">Invalid range or step value in one or more fields.</span>`;
+        runsEl.innerHTML = "";
+        return;
+      }
+
+      const runs = [];
+      const cur = new Date();
+      cur.setSeconds(0, 0);
+      cur.setMinutes(cur.getMinutes() + 1);
+      const limit = 60 * 24 * 366;
+      for (let i = 0; i < limit && runs.length < 8; i++) {
+        if (mons.has(cur.getMonth() + 1) && doms.has(cur.getDate()) && dows.has(cur.getDay()) && hrs.has(cur.getHours()) && mins.has(cur.getMinutes())) {
+          runs.push(new Date(cur.getTime()));
+        }
+        cur.setMinutes(cur.getMinutes() + 1);
+      }
+
+      statusEl.innerHTML = `<span class="status-ok">Valid 5-field cron expression.</span> Showing next ${runs.length} executions:`;
+      runsEl.innerHTML = runs.map((d, idx) => `
+        <div class="stat">
+          <div class="stat-label">Run #${idx + 1} (Local)</div>
+          <div class="mono" style="font-size:13.5px;font-weight:600">${d.toLocaleString()}</div>
+          <div class="mono" style="font-size:11.5px;color:var(--text-3);margin-top:4px">UTC: ${d.toISOString().replace("T", " ").slice(0, 16)}</div>
+        </div>
+      `).join("");
+    }
+
+    input.addEventListener("input", evaluate);
+    evaluate();
+  </script>
+</body>
+</html>

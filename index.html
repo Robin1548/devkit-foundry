@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>DevKit Foundry — Free Client-Side Developer &amp; AI Tools</title>
+  <meta name="description" content="Fast, private, zero-upload browser tools for AI builders and developers: LLM token cost calculators, Cron builders, JSON/YAML/TOML converters and more." />
+  <link rel="stylesheet" href="./assets/style.css" />
+  <script defer src="./assets/shared.js"></script>
+</head>
+<body>
+  <header id="site-header" class="topbar"></header>
+  <main class="container">
+    <section class="hero">
+      <h1>Fast, private browser tools.<br />Zero signup. Zero uploads.</h1>
+      <p>Every utility runs 100% locally in your browser. Built for AI engineers, backend developers, and indie hackers.</p>
+      <div class="search-row">
+        <input id="tool-search" class="input" style="max-width:360px" type="search" placeholder="Search tools (e.g. token, cron, json)..." aria-label="Search tools" />
+        <div id="category-chips" class="chip-row"></div>
+      </div>
+    </section>
+
+    <section id="tools-grid" class="grid" aria-live="polite"></section>
+
+    <section id="affiliate-slot" class="affiliate-slot" data-tags="ai,dev,web"></section>
+  </main>
+  <footer id="site-footer"></footer>
+
+  <script>
+    (async function () {
+      const grid = document.getElementById("tools-grid");
+      const search = document.getElementById("tool-search");
+      const chips = document.getElementById("category-chips");
+      let activeCategory = "all";
+      let tools = [];
+
+      try {
+        const res = await fetch("./tools-manifest.json");
+        const data = await res.json();
+        tools = data.tools || [];
+      } catch (e) {
+        grid.innerHTML = `<div class="panel">Failed to load tool catalog.</div>`;
+        return;
+      }
+
+      const categories = ["all", ...new Set(tools.map(t => t.category))];
+      function renderChips() {
+        chips.innerHTML = categories.map(c =>
+          `<button class="chip ${c === activeCategory ? "active" : ""}" data-cat="${c}" type="button">${c === "all" ? "All" : c}</button>`
+        ).join("");
+        chips.querySelectorAll("button").forEach(btn => {
+          btn.addEventListener("click", () => {
+            activeCategory = btn.dataset.cat;
+            renderChips();
+            renderGrid();
+          });
+        });
+      }
+
+      function renderGrid() {
+        const q = (search.value || "").trim().toLowerCase();
+        const filtered = tools.filter(t => {
+          const catOk = activeCategory === "all" || t.category === activeCategory;
+          const qOk = !q || [t.title, t.description, ...(t.tags || [])].join(" ").toLowerCase().includes(q);
+          return catOk && qOk;
+        });
+        if (!filtered.length) {
+          grid.innerHTML = `<div class="panel">No tools match "${q}".</div>`;
+          return;
+        }
+        grid.innerHTML = filtered.map(t => `
+          <a class="card" href="./tools/${t.slug}.html">
+            <span class="badge">${t.category}</span>
+            <h2>${t.title}</h2>
+            <p>${t.description}</p>
+          </a>
+        `).join("");
+      }
+
+      search.addEventListener("input", renderGrid);
+      renderChips();
+      renderGrid();
+    })();
+  </script>
+</body>
+</html>

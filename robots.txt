@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://robin1548.github.io/devkit-foundry/sitemap.xml

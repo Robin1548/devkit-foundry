@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>JSON ↔ YAML ↔ .env Instant Converter — DevKit Foundry</title>
+  <meta name="description" content="Convert JSON to YAML, JSON to .env, or prettify and validate JSON completely offline inside your browser." />
+  <link rel="stylesheet" href="../assets/style.css" />
+  <script defer src="../assets/shared.js"></script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "JSON YAML ENV Instant Converter",
+    "applicationCategory": "DeveloperApplication",
+    "operatingSystem": "Any",
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+  }
+  </script>
+</head>
+<body>
+  <header id="site-header" class="topbar"></header>
+  <main class="container">
+    <section class="hero">
+      <span class="badge">Data · Config</span>
+      <h1>JSON ↔ YAML ↔ .env Converter</h1>
+      <p>Format, minify, and transform configuration files locally with zero server uploads. Safe for API keys and internal configs.</p>
+    </section>
+
+    <section class="panel">
+      <div class="search-row" style="margin-top:0">
+        <button class="btn btn-primary" data-mode="pretty" type="button">Pretty JSON</button>
+        <button class="btn" data-mode="minify" type="button">Minify JSON</button>
+        <button class="btn" data-mode="yaml" type="button">JSON → YAML</button>
+        <button class="btn" data-mode="env" type="button">JSON → .env</button>
+        <button class="btn" id="copy-out" type="button" style="margin-left:auto">Copy Output</button>
+      </div>
+      <div class="split">
+        <div>
+          <label class="label" for="src">Input JSON</label>
+          <textarea id="src" rows="14" class="mono">{
+  "service": "devkit-api",
+  "port": 8080,
+  "features": ["cache", "edge-cdn"],
+  "db": { "host": "127.0.0.1", "pool": 16 }
+}</textarea>
+        </div>
+        <div>
+          <label class="label" for="dst">Output</label>
+          <textarea id="dst" rows="14" class="mono" readonly></textarea>
+        </div>
+      </div>
+      <div id="msg" style="margin-top:10px;font-size:13px" class="mono"></div>
+    </section>
+
+    <section id="affiliate-slot" class="affiliate-slot" data-tags="json,dev,web"></section>
+
+    <section class="faq">
+      <details open>
+        <summary>Are my secrets uploaded anywhere?</summary>
+        <p>Never. All parsing and serialization run purely in JavaScript inside your browser tab.</p>
+      </details>
+    </section>
+  </main>
+  <footer id="site-footer"></footer>
+
+  <script>
+    const src = document.getElementById("src");
+    const dst = document.getElementById("dst");
+    const msg = document.getElementById("msg");
+    let mode = "yaml";
+
+    function toYaml(val, indent = 0) {
+      const pad = "  ".repeat(indent);
+      if (val === null) return "null";
+      if (typeof val === "number" || typeof val === "boolean") return String(val);
+      if (typeof val === "string") return /[:#\n"']|^\s|\s$/.test(val) ? JSON.stringify(val) : val;
+      if (Array.isArray(val)) {
+        if (!val.length) return "[]";
+        return val.map(item => typeof item === "object" && item !== null
+          ? `${pad}-\n${toYaml(item, indent + 1)}`
+          : `${pad}- ${toYaml(item, 0)}`).join("\n");
+      }
+      const keys = Object.keys(val);
+      if (!keys.length) return "{}";
+      return keys.map(k => {
+        const v = val[k];
+        if (typeof v === "object" && v !== null && (!Array.isArray(v) || v.length)) {
+          return `${pad}${k}:\n${toYaml(v, indent + 1)}`;
+        }
+        return `${pad}${k}: ${toYaml(v, 0)}`;
+      }).join("\n");
+    }
+
+    function toEnv(obj, prefix = "") {
+      const lines = [];
+      for (const [k, v] of Object.entries(obj)) {
+        const key = (prefix ? `${prefix}_${k}` : k).replace(/[^a-zA-Z0-9_]/g, "_").toUpperCase();
+        if (v && typeof v === "object" && !Array.isArray(v)) {
+          lines.push(...toEnv(v, key));
+        } else {
+          const raw = Array.isArray(v) ? v.join(",") : String(v ?? "");
+          lines.push(`${key}=${/\s|#/.test(raw) ? JSON.stringify(raw) : raw}`);
+        }
+      }
+      return lines;
+    }
+
+    function run() {
+      try {
+        const parsed = JSON.parse(src.value);
+        if (mode === "pretty") dst.value = JSON.stringify(parsed, null, 2);
+        else if (mode === "minify") dst.value = JSON.stringify(parsed);
+        else if (mode === "yaml") dst.value = toYaml(parsed);
+        else if (mode === "env") dst.value = toEnv(parsed).join("\n");
+        msg.innerHTML = `<span class="status-ok">Valid JSON · converted (${mode})</span>`;
+      } catch (e) {
+        msg.innerHTML = `<span class="status-err">Parse error: ${e.message}</span>`;
+      }
+    }
+
+    document.querySelectorAll("button[data-mode]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("button[data-mode]").forEach(b => b.classList.remove("btn-primary"));
+        btn.classList.add("btn-primary");
+        mode = btn.dataset.mode;
+        run();
+      });
+    });
+
+    document.getElementById("copy-out").addEventListener("click", e => window.DFCopy(dst.value, e.target));
+    src.addEventListener("input", run);
+    run();
+  </script>
+</body>
+</html>

@@ -1,0 +1,36 @@
+{
+  "domain": "robin1548.github.io/devkit-foundry",
+  "siteName": "DevKit Foundry",
+  "tagline": "Fast, private, zero-upload browser tools for developers & AI builders.",
+  "adsensePublisherId": "",
+  "affiliates": [
+    {
+      "id": "vps",
+      "badge": "Cloud",
+      "title": "Deploy APIs on fast NVMe VPS",
+      "desc": "Replace placeholder URL with your Vultr / Hetzner / DigitalOcean affiliate link (20%-30% recurring).",
+      "cta": "Get Cloud Credit →",
+      "url": "https://example.com/?ref=YOUR_VPS_AFFILIATE_ID",
+      "tags": [
+        "ai",
+        "dev",
+        "cron",
+        "infra"
+      ]
+    },
+    {
+      "id": "domain",
+      "badge": "Domains",
+      "title": "Zero-markup domains & free edge hosting",
+      "desc": "Replace placeholder URL with your Namecheap / Porkbun / Cloudflare affiliate link.",
+      "cta": "Check Domains →",
+      "url": "https://example.com/?ref=YOUR_DOMAIN_AFFILIATE_ID",
+      "tags": [
+        "dev",
+        "web",
+        "seo",
+        "json"
+      ]
+    }
+  ]
+}

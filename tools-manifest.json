@@ -1,0 +1,65 @@
+{
+  "updatedAt": "2026-11-29",
+  "tools": [
+    {
+      "slug": "ai-token-cost-calculator",
+      "title": "LLM API Token & Cost Calculator",
+      "description": "Estimate monthly API spend, context caching savings, and compare GPT, Claude, Gemini, and DeepSeek pricing side-by-side.",
+      "category": "AI",
+      "tags": [
+        "ai",
+        "llm",
+        "token",
+        "cost",
+        "deepseek",
+        "claude",
+        "openai",
+        "gemini"
+      ],
+      "createdAt": "2026-11-29"
+    },
+    {
+      "slug": "cron-expression-builder",
+      "title": "Cron Expression Builder & Next-Run Simulator",
+      "description": "Build, validate, and translate 5-field cron schedules into plain English with instant preview of upcoming UTC & local runs.",
+      "category": "DevOps",
+      "tags": [
+        "cron",
+        "devops",
+        "schedule",
+        "linux",
+        "automation"
+      ],
+      "createdAt": "2026-11-29"
+    },
+    {
+      "slug": "json-yaml-toml-converter",
+      "title": "JSON ↔ YAML ↔ .env Instant Converter",
+      "description": "Format, minify, validate, and convert between JSON, YAML, and flat .env variables completely offline in your browser.",
+      "category": "Data",
+      "tags": [
+        "json",
+        "yaml",
+        "env",
+        "formatter",
+        "converter",
+        "dev"
+      ],
+      "createdAt": "2026-11-29"
+    },
+    {
+      "slug": "jwt-decoder-inspector",
+      "title": "JWT Decoder, Claims Inspector & Expiry Checker",
+      "description": "Decode JSON Web Token headers and payloads offline, inspect exp/iat timestamps in local time, and flag weak algorithms.",
+      "category": "Security",
+      "tags": [
+        "jwt",
+        "auth",
+        "security",
+        "dev",
+        "json"
+      ],
+      "createdAt": "2026-11-29"
+    }
+  ]
+}

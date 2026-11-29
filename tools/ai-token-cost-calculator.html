@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>LLM API Token &amp; Cost Calculator — DevKit Foundry</title>
+  <meta name="description" content="Calculate real LLM API spend per request and per month across DeepSeek, Gemini, Claude, and GPT models with prompt caching savings." />
+  <link rel="stylesheet" href="../assets/style.css" />
+  <script defer src="../assets/shared.js"></script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "LLM API Token & Cost Calculator",
+    "applicationCategory": "DeveloperApplication",
+    "operatingSystem": "Any",
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+  }
+  </script>
+</head>
+<body>
+  <header id="site-header" class="topbar"></header>
+  <main class="container">
+    <section class="hero">
+      <span class="badge">AI · Cost Estimation</span>
+      <h1>LLM API Token &amp; Cost Calculator</h1>
+      <p>Paste sample text or enter expected daily call volumes to estimate exact API costs and prompt cache savings across major models.</p>
+    </section>
+
+    <section class="panel">
+      <div class="split">
+        <div>
+          <label class="label" for="sample-text">Paste sample prompt (auto-estimates tokens)</label>
+          <textarea id="sample-text" rows="6" class="mono" placeholder="Paste prompt text here to auto-calculate input tokens..."></textarea>
+          <div style="margin-top:8px;font-size:12px;color:var(--text-2)" id="token-hint" class="mono">0 chars · ~0 tokens</div>
+        </div>
+        <div style="display:grid;gap:12px">
+          <div>
+            <label class="label" for="input-tokens">Input tokens / request</label>
+            <input id="input-tokens" class="input mono" type="number" min="0" value="4000" />
+          </div>
+          <div>
+            <label class="label" for="output-tokens">Output tokens / request</label>
+            <input id="output-tokens" class="input mono" type="number" min="0" value="800" />
+          </div>
+          <div class="split" style="grid-template-columns:1fr 1fr">
+            <div>
+              <label class="label" for="daily-reqs">Requests / day</label>
+              <input id="daily-reqs" class="input mono" type="number" min="1" value="500" />
+            </div>
+            <div>
+              <label class="label" for="cache-rate">Cache hit rate (%)</label>
+              <input id="cache-rate" class="input mono" type="number" min="0" max="100" value="40" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="results" class="stat-grid"></div>
+    </section>
+
+    <section class="panel">
+      <h2 style="margin:0 0 12px;font-size:16px">Side-by-Side Model Breakdown (USD / 30 days)</h2>
+      <div style="overflow-x:auto">
+        <table style="width:100%;border-collapse:collapse;font-size:13.5px" class="mono">
+          <thead>
+            <tr style="text-align:left;border-bottom:1px solid var(--border);color:var(--text-2)">
+              <th style="padding:10px 8px">Model</th>
+              <th style="padding:10px 8px">In / 1M</th>
+              <th style="padding:10px 8px">Out / 1M</th>
+              <th style="padding:10px 8px">Per Req</th>
+              <th style="padding:10px 8px">Monthly (30d)</th>
+            </tr>
+          </thead>
+          <tbody id="model-rows"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="affiliate-slot" class="affiliate-slot" data-tags="ai,dev,infra"></section>
+
+    <section class="faq">
+      <details open>
+        <summary>How are tokens estimated from pasted text?</summary>
+        <p>English text averages ~4 characters per token, while CJK characters average ~1.5 tokens per character. Our local estimator separates ASCII and CJK ranges for practical budgeting.</p>
+      </details>
+      <details>
+        <summary>How does prompt caching reduce monthly bills?</summary>
+        <p>Cached input prefixes are typically discounted by 50%–90%. Adjusting the cache hit rate slider immediately reflects savings for agentic workflows and long-context apps.</p>
+      </details>
+    </section>
+  </main>
+  <footer id="site-footer"></footer>
+
+  <script>
+    const MODELS = [
+      { name: "DeepSeek-V4 Flash", inPrice: 0.14, cachedIn: 0.02, outPrice: 0.28 },
+      { name: "Gemini Flash Tier", inPrice: 0.15, cachedIn: 0.04, outPrice: 0.60 },
+      { name: "GPT Mini Tier", inPrice: 0.25, cachedIn: 0.06, outPrice: 2.00 },
+      { name: "Claude Sonnet Tier", inPrice: 3.00, cachedIn: 0.30, outPrice: 15.00 },
+      { name: "Flagship Reasoning Tier", inPrice: 5.00, cachedIn: 1.25, outPrice: 25.00 }
+    ];
+
+    const sampleEl = document.getElementById("sample-text");
+    const hintEl = document.getElementById("token-hint");
+    const inEl = document.getElementById("input-tokens");
+    const outEl = document.getElementById("output-tokens");
+    const reqEl = document.getElementById("daily-reqs");
+    const cacheEl = document.getElementById("cache-rate");
+    const rowsEl = document.getElementById("model-rows");
+    const resEl = document.getElementById("results");
+
+    function estimateTokens(str) {
+      let cjk = 0, other = 0;
+      for (const ch of str) {
+        if (/[\u4e00-\u9fff\u3040-\u30ff\uac00-\ud7af]/.test(ch)) cjk++;
+        else other++;
+      }
+      return Math.ceil(cjk * 1.4 + other / 4);
+    }
+
+    function fmtUsd(v) {
+      if (v < 0.01) return "$" + v.toFixed(5);
+      if (v < 10) return "$" + v.toFixed(3);
+      return "$" + v.toFixed(2);
+    }
+
+    function recalc() {
+      const inTok = Math.max(0, Number(inEl.value) || 0);
+      const outTok = Math.max(0, Number(outEl.value) || 0);
+      const daily = Math.max(1, Number(reqEl.value) || 1);
+      const cacheFrac = Math.min(1, Math.max(0, (Number(cacheEl.value) || 0) / 100));
+      const monthlyReqs = daily * 30;
+
+      const computed = MODELS.map(m => {
+        const effInPrice = m.inPrice * (1 - cacheFrac) + m.cachedIn * cacheFrac;
+        const perReq = (inTok / 1e6) * effInPrice + (outTok / 1e6) * m.outPrice;
+        return { ...m, perReq, monthly: perReq * monthlyReqs };
+      });
+
+      const cheapest = computed[0];
+      const flagship = computed[computed.length - 1];
+      const totalMonthlyTokens = ((inTok + outTok) * monthlyReqs / 1e6).toFixed(1);
+
+      resEl.innerHTML = `
+        <div class="stat"><div class="stat-label">Monthly Volume</div><div class="stat-value">${totalMonthlyTokens}M tok</div></div>
+        <div class="stat"><div class="stat-label">Lowest Monthly Cost</div><div class="stat-value status-ok">${fmtUsd(cheapest.monthly)}</div></div>
+        <div class="stat"><div class="stat-label">Flagship Monthly Cost</div><div class="stat-value">${fmtUsd(flagship.monthly)}</div></div>
+        <div class="stat"><div class="stat-label">Potential Savings</div><div class="stat-value">${fmtUsd(flagship.monthly - cheapest.monthly)}</div></div>
+      `;
+
+      rowsEl.innerHTML = computed.map(c => `
+        <tr style="border-bottom:1px solid var(--border)">
+          <td style="padding:10px 8px;font-family:var(--font-sans);font-weight:500">${c.name}</td>
+          <td style="padding:10px 8px">$${c.inPrice.toFixed(2)}</td>
+          <td style="padding:10px 8px">$${c.outPrice.toFixed(2)}</td>
+          <td style="padding:10px 8px">${fmtUsd(c.perReq)}</td>
+          <td style="padding:10px 8px;font-weight:600">${fmtUsd(c.monthly)}</td>
+        </tr>
+      `).join("");
+    }
+
+    sampleEl.addEventListener("input", () => {
+      const txt = sampleEl.value;
+      const tok = estimateTokens(txt);
+      hintEl.textContent = `${txt.length} chars · ~${tok} tokens`;
+      if (tok > 0) inEl.value = tok;
+      recalc();
+    });
+
+    [inEl, outEl, reqEl, cacheEl].forEach(el => el.addEventListener("input", recalc));
+    recalc();
+  </script>
+</body>
+</html>

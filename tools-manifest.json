@@ -532,6 +532,19 @@
         "devops"
       ],
       "createdAt": "2026-11-29"
+    },
+    {
+      "slug": "svg-optimizer-data-uri-encoder",
+      "title": "SVG Minifier & CSS/HTML Base64 Data URI Encoder",
+      "description": "Strip redundant SVG metadata and convert icons into compact inline CSS background-image data URIs.",
+      "category": "Web",
+      "tags": [
+        "svg",
+        "web",
+        "css",
+        "dev"
+      ],
+      "createdAt": "2026-11-29"
     }
   ]
 }

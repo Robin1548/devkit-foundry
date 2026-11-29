@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>SVG Minifier &amp; CSS/HTML Base64 Data URI Encoder — DevKit Foundry</title>
+  <meta name="description" content="Strip redundant SVG metadata, comments and editor cruft, then convert icons into compact CSS background-image data URIs or inline HTML base64 images — 100% in your browser." />
+  <link rel="stylesheet" href="../assets/style.css" />
+  <script defer src="../assets/shared.js"></script>
+  <link rel="canonical" href="https://tools.robinapi.top/tools/svg-optimizer-data-uri-encoder.html" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="DevKit Foundry" />
+  <meta property="og:title" content="SVG Minifier &amp; CSS/HTML Base64 Data URI Encoder — DevKit Foundry" />
+  <meta property="og:description" content="Minify SVG markup and generate percent-encoded CSS data URIs or base64 HTML image snippets instantly, offline." />
+  <meta property="og:url" content="https://tools.robinapi.top/tools/svg-optimizer-data-uri-encoder.html" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="SVG Minifier &amp; CSS/HTML Base64 Data URI Encoder" />
+  <meta name="twitter:description" content="Minify SVG markup and generate percent-encoded CSS data URIs or base64 HTML image snippets instantly, offline." />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "SVG Minifier & CSS/HTML Base64 Data URI Encoder",
+    "url": "https://tools.robinapi.top/tools/svg-optimizer-data-uri-encoder.html",
+    "description": "Strip redundant SVG metadata and convert icons into compact inline CSS background-image data URIs.",
+    "applicationCategory": "DeveloperApplication",
+    "operatingSystem": "Any",
+    "browserRequirements": "Requires JavaScript",
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+  }
+  </script>
+</head>
+<body>
+  <header id="site-header" class="topbar"></header>
+  <main class="container">
+    <section class="hero">
+      <span class="badge">Web · Performance</span>
+      <h1>SVG Minifier &amp; Data URI Encoder</h1>
+      <p>Clean exported SVG markup and turn icons into tiny inline CSS <code>background-image</code> or HTML <code>&lt;img&gt;</code> data URIs — nothing leaves your browser.</p>
+    </section>
+
+    <section class="panel">
+      <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr))">
+        <div>
+          <label class="label" for="svg-in">Source SVG markup</label>
+          <textarea id="svg-in" class="input mono" rows="14" spellcheck="false" style="width:100%;resize:vertical;font-size:13px;line-height:1.45"></textarea>
+        </div>
+        <div>
+          <label class="label" for="svg-out">Output — <span id="fmt-label">CSS data URI</span></label>
+          <textarea id="svg-out" class="input mono" rows="14" readonly spellcheck="false" style="width:100%;resize:vertical;font-size:13px;line-height:1.45"></textarea>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px">
+            <button id="copy" class="btn btn-primary" type="button">Copy output</button>
+            <button id="sample" class="btn" type="button">Load sample</button>
+            <button id="clear" class="btn" type="button">Clear</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="chip-row" id="formats" style="margin-top:14px"></div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:10px">
+        <div class="chip-row" id="options" style="margin:0"></div>
+        <label class="label" for="prec" style="margin:0">Decimals</label>
+        <select id="prec" class="input mono" style="width:auto;padding:5px 8px;font-size:13px">
+          <option>0</option><option>1</option><option selected>2</option><option>3</option><option>4</option>
+        </select>
+      </div>
+
+      <div id="status" style="margin-top:14px;font-size:14px" aria-live="polite"></div>
+      <div id="stats" class="stat-grid" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))"></div>
+
+      <div style="display:flex;gap:16px;align-items:center;margin-top:16px;flex-wrap:wrap">
+        <img id="preview" alt="Optimized SVG preview" style="width:88px;height:88px;object-fit:contain;border-radius:10px;background:rgba(127,127,127,.14);padding:8px" />
+        <p id="preview-note" class="mono" style="font-size:12px;opacity:.75;margin:0;max-width:46ch"></p>
+      </div>
+    </section>
+
+    <section id="affiliate-slot" class="affiliate-slot" data-tags="svg,web,css,dev"></section>
+
+    <section class="faq">
+      <details open>
+        <summary>Percent-encoded URI or Base64 — which should I use?</summary>
+        <p>The percent-encoded <code>data:image/svg+xml,</code> form is usually smaller for SVG and stays human-readable, so it is the best pick for CSS <code>background-image</code>. Base64 is about 33% larger but survives tools that mangle special characters, which is why the HTML <code>&lt;img&gt;</code> snippet uses it.</p>
+      </details>
+      <details>
+        <summary>Is it safe to strip ids, comments and decimals?</summary>
+        <p>Ids referenced by <code>url(#…)</code>, <code>href="#…"</code> or <code>xlink:href</code> are detected and kept automatically. Comments, editor namespaces and <code>&lt;metadata&gt;</code> never affect rendering. Rounding coordinates can shift paths at very small sizes, so raise the decimal precision (or turn the option off) for detailed artwork — everything runs locally and is re-checked live.</p>
+      </details>
+    </section>
+  </main>
+  <footer id="site-footer"></footer>
+
+  <script>
+    const SAMPLE = `<?xml version="1.0" encoding="UTF-8"?>
+<!-- Generator: Adobe Illustrator 27.4.1, SVG Export Plug-In -->
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg version="1.1" id="Layer_1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" x="0px" y="0px" width="48px" height="48px" viewBox="0 0 48 48" enable-background="new 0 0 48 48" xml:space="preserve">
+  <title>Bolt icon</title>
+  <desc>Lightning bolt with an amber gradient</desc>
+  <metadata>
+    <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:dc="http://purl.org/dc/elements/1.1/">
+      <dc:title>Bolt icon</dc:title>
+    </rdf:RDF>
+  </metadata>
+  <defs>
+    <linearGradient id="boltGradient" x1="8.4582" y1="6.1245" x2="39.7743" y2="41.9987" gradientUnits="userSpaceOnUse">
+      <stop offset="0.0000" stop-color="#FFC53D"/>
+      <stop offset="1.0000" stop-color="#F97316"/>
+    </linearGradient>
+  </defs>
+  <g id="artwork" inkscape:label="Artwork" inkscape:groupmode="layer">
+    <g id="empty-group"></g>
+    <path id="bolt-shape" fill="url(#boltGradient)" d="M28.4512 4.2831 L12.9817 26.8743 C12.5541 27.4986 12.9987 28.3411 13.7512 28.3411 L22.1874 28.3411 L19.5488 43.7169 C19.4123 44.5142 20.4021 44.9987 20.9142 44.3714 L35.3837 26.3078 C35.8612 25.7183 35.4402 24.8471 34.6791 24.8471 L26.1024 24.8471 L28.9542 5.1093 C29.0617 4.3712 28.1147 3.8491 27.6013 4.4102 Z"/>
+  </g>
+  <g id="unused-group" inkscape:label="Guides"/>
+</svg>`;
+
+    const OPTS = [
+      { id: "prolog", label: "Strip prolog & comments", on: true },
+      { id: "meta", label: "Drop metadata / editor attrs", on: true },
+      { id: "dims", label: "Remove width & height", on: true },
+      { id: "ids", label: "Remove unused ids", on: true },
+      { id: "nums", label: "Round decimals", on: true },
+      { id: "ws", label: "Collapse whitespace", on: true }
+    ];
+    const FORMATS = [
+      { id: "css", label: "CSS data URI" },
+      { id: "svg", label: "Minified SVG" },
+      { id: "html", label: "HTML img tag" },
+      { id: "b64", label: "Base64 URI" }
+    ];
+
+    const inp = document.getElementById("svg-in");
+    const out = document.getElementById("svg-out");
+    const statusEl = document.getElementById("status");
+    const statsEl = document.getElementById("stats");
+    const fmtLabel = document.getElementById("fmt-label");
+    const preview = document.getElementById("preview");
+    const previewNote = document.getElementById("preview-note");
+    const precSel = document.getElementById("prec");
+    let format = "css";
+
+    const bytes = (s) => new TextEncoder().encode(s).length;
+
+    document.getElementById("formats").innerHTML = FORMATS.map(
+      (f) => `<button class="chip${f.id === format ? " active" : ""}" type="button" data-fmt="${f.id}" aria-pressed="${f.id === format}">${f.label}</button>`
+    ).join("");
+    document.getElementById("options").innerHTML = OPTS.map(
+      (o) => `<button class="chip${o.on ? " active" : ""}" type="button" data-opt="${o.id}" aria-pressed="${o.on}">${o.label}</button>`
+    ).join("");
+
+    document.getElementById("formats").addEventListener("click", (e) => {
+      const b = e.target.closest("button[data-fmt]");
+      if (!b) return;
+      format = b.dataset.fmt;
+      document.querySelectorAll("#formats button").forEach((x) => {
+        const on = x.dataset.fmt === format;
+        x.classList.toggle("active", on);
+        x.setAttribute("aria-pressed", String(on));
+      });
+      render();
+    });
+
+    document.getElementById("options").addEventListener("click", (e) => {
+      const b = e.target.closest("button[data-opt]");
+      if (!b) return;
+      const o = OPTS.find((x) => x.id === b.dataset.opt);
+      o.on = !o.on;
+      b.classList.toggle("active", o.on);
+      b.setAttribute("aria-pressed", String(o.on));
+      render();
+    });
+
+    precSel.addEventListener("change", render);
+    inp.addEventListener("input", () => { clearTimeout(inp._t); inp._t = setTimeout(render, 140); });
+    document.getElementById("sample").addEventListener("click", () => { inp.value = SAMPLE; render(); });
+    document.getElementById("clear").addEventListener("click", () => { inp.value = ""; render(); });
+
+    document.getElementById("copy").addEventListener("click", (e) => {
+      const btn = e.currentTarget;
+      if (window.DFCopy) return window.DFCopy(out.value, btn);
+      out.select();
+      try { document.execCommand("copy"); btn.textContent = "Copied"; } catch (_) {}
+      setTimeout(() => { btn.textContent = "Copy output"; }, 1400);
+    });
+
+    function optimize(src) {
+      const o = Object.fromEntries(OPTS.map((x) => [x.id, x.on]));
+      let s = src.replace(/^\uFEFF/, "").trim();
+      if (!s) return { error: "Paste some SVG markup to get started." };
+      if (!/<svg[\s>]/i.test(s)) return { error: "No <svg> root element found in the input." };
+
+      if (o.prolog) {
+        s = s.replace(/<\?xml[\s\S]*?\?>/gi, "")
+             .replace(/<!DOCTYPE[\s\S]*?>/gi, "")
+             .replace(/<!--[\s\S]*?-->/g, "");
+      }
+      if (o.meta) {
+        s = s.replace(/<metadata[\s\S]*?<\/metadata>/gi, "")
+             .replace(/<desc[\s\S]*?<\/desc>/gi, "")
+             .replace(/\s(enable-background|xml:space)="[^"]*"/gi, "")
+             .replace(/\sversion="1\.[01]"/gi, "")
+             .replace(/\s+(?:inkscape|sodipodi|serif|adobe|sketch|figma|vectornator|illustrator):[\w-]+="[^"]*"/gi, "");
+        s = s.replace(/\s+xmlns:([a-zA-Z0-9_-]+)="[^"]*"/g, (m, p) => {
+          const rest = s.split(m).join("");
+          return new RegExp("[\\s<]" + p + ":").test(rest) ? m : "";
+        });
+      }
+      if (o.dims) {
+        s = s.replace(/<svg\b[^>]*>/i, (tag) => tag.replace(/\s(?:width|height)="[^"]*"/gi, ""));
+      }
+      if (o.ids) {
+        const refs = new Set();
+        const re = /(?:url\(#|href="#)([\w:.-]+)/g;
+        let m;
+        while ((m = re.exec(s))) refs.add(m[1]);
+        s = s.replace(/\sid="([^"]*)"/g, (full, id) => (refs.has(id) ? full : ""));
+      }
+      if (o.nums) {
+        const p = Math.pow(10, parseInt(precSel.value, 10) || 0);
+        s = s.replace(/-?\d*\.\d+/g, (m) => String(Math.round(parseFloat(m) * p) / p));
+      }
+      s = s.replace(/<g\b[^>]*\/>/gi, "");
+      for (let i = 0; i < 3; i++) s = s.replace(/<g\b[^>]*>\s*<\/g>/gi, "").replace(/<defs>\s*<\/defs>/gi, "");
+      if (o.ws) s = s.replace(/>\s+</g, "><").replace(/\s{2,}/g, " ").trim();
+
+      s = s.replace(/<svg\b[^>]*>/i, (tag) =>
+        /xmlns=/i.test(tag) ? tag : tag.replace(/<svg/i, '<svg xmlns="http://www.w3.org/2000/svg"')
+      );
+      if (!/<\/svg>\s*$/i.test(s) && !/\/>\s*$/.test(s)) return { error: "Markup looks unbalanced — check for a closing </svg> tag." };
+      return { svg: s };
+    }
+
+    function percentUri(svg) {
+      return "data:image/svg+xml," + encodeURIComponent(svg)
+        .replace(/%20/g, " ")
+        .replace(/%3D/g, "=")
+        .replace(/%3A/g, ":")
+        .replace(/%2F/g, "/")
+        .replace(/%2C/g, ",")
+        .replace(/%3B/g, ";")
+        .replace(/%28/g, "(")
+        .replace(/%29/g, ")")
+        .replace(/%2A/g, "*");
+    }
+
+    function b64(svg) {
+      const b = new TextEncoder().encode(svg);
+      let bin = "";
+      for (let i = 0; i < b.length; i++) bin += String.fromCharCode(b[i]);
+      return btoa(bin);
+    }
+
+    function render() {
+      const src = inp.value;
+      const res = optimize(src);
+      statsEl.innerHTML = "";
+      preview.removeAttribute("src");
+      if (res.error) {
+        out.value = "";
+        statusEl.innerHTML = `<span class="status-err">${res.error}</span>`;
+        fmtLabel.textContent = (FORMATS.find((f) => f.id === format) || FORMATS[0]).label;
+        previewNote.textContent = "";
+        return;
+      }
+
+      const svg = res.svg;
+      const puri = percentUri(svg);
+      const buri = "data:image/svg+xml;base64," + b64(svg);
+      const vb = svg.match(/viewBox="0 0 ([\d.]+) ([\d.]+)"/i);
+      const w = vb ? Math.round(parseFloat(vb[1])) : 24;
+      const h = vb ? Math.round(parseFloat(vb[2])) : 24;
+      const css = `background-image:url("${puri}");\nbackground-repeat:no-repeat;\nbackground-position:center;\nbackground-size:contain;`;
+      const html = `<img src="${buri}" width="${w}" height="${h}" alt="" />`;
+
+      const payload = { css, svg, html, b64: buri };
+      out.value = payload[format];
+      fmtLabel.textContent = (FORMATS.find((f) => f.id === format) || FORMATS[0]).label;
+
+      const a = bytes(src.trim()), b = bytes(svg);
+      const saved = a > 0 ? Math.max(0, Math.round(((a - b) / a) * 100)) : 0;
+      const stat = (label, value) => `<div class="stat"><div class="stat-label">${label}</div><div class="stat-value mono">${value}</div></div>`;
+      statsEl.innerHTML =
+        stat("Original", a + " B") +
+        stat("Optimized", b + " B") +
+        stat("Saved", saved + "%") +
+        stat("CSS URI", bytes(puri) + " B");
+
+      statusEl.innerHTML = b < a
+        ? `<span class="status-ok">Minified ${a} B → ${b} B — ${a - b} bytes (${saved}%) smaller. Ready to copy as ${FORMATS.find((f) => f.id === format).label}.</span>`
+        : `<span class="status-ok">Output is ${b} B — already lean, nothing significant to strip.</span>`;
+
+      preview.src = puri;
+      previewNote.textContent = `${w}×${h} preview · ${bytes(puri) < 4000 ? "small enough for inlining" : "large URI — consider an external .svg file"}`;
+    }
+
+    inp.value = SAMPLE;
+    render();
+  </script>
+</body>
+</html>

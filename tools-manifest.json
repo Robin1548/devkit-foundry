@@ -358,6 +358,19 @@
         "infra"
       ],
       "createdAt": "2026-11-29"
+    },
+    {
+      "slug": "uuid-ulid-nanoid-generator",
+      "title": "Bulk UUID v4, UUID v7, ULID & Crypto Secret Generator",
+      "description": "Generate cryptographically secure UUIDv4, time-ordered UUIDv7, ULID, and 256-bit hex/base64 API keys via Web Crypto.",
+      "category": "Security",
+      "tags": [
+        "uuid",
+        "security",
+        "crypto",
+        "dev"
+      ],
+      "createdAt": "2026-11-29"
     }
   ]
 }

@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Bulk UUID v4, UUID v7, ULID &amp; Crypto Secret Generator — DevKit Foundry</title>
+  <meta name="description" content="Generate cryptographically secure UUIDv4, time-ordered UUIDv7, ULID, and 256-bit hex/base64 API keys via Web Crypto." />
+  <link rel="canonical" href="https://tools.robinapi.top/tools/uuid-ulid-nanoid-generator.html" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="DevKit Foundry" />
+  <meta property="og:title" content="Bulk UUID v4, UUID v7, ULID &amp; Crypto Secret Generator — DevKit Foundry" />
+  <meta property="og:description" content="Generate cryptographically secure UUIDv4, time-ordered UUIDv7, ULID, and 256-bit hex/base64 API keys via Web Crypto." />
+  <meta property="og:url" content="https://tools.robinapi.top/tools/uuid-ulid-nanoid-generator.html" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="Bulk UUID v4, UUID v7, ULID &amp; Crypto Secret Generator — DevKit Foundry" />
+  <meta name="twitter:description" content="Generate cryptographically secure UUIDv4, time-ordered UUIDv7, ULID, and 256-bit hex/base64 API keys via Web Crypto." />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "Bulk UUID v4, UUID v7, ULID & Crypto Secret Generator",
+    "url": "https://tools.robinapi.top/tools/uuid-ulid-nanoid-generator.html",
+    "description": "Generate cryptographically secure UUIDv4, time-ordered UUIDv7, ULID, and 256-bit hex/base64 API keys via Web Crypto.",
+    "applicationCategory": "SecurityApplication",
+    "operatingSystem": "Any",
+    "browserRequirements": "Requires JavaScript and the Web Crypto API",
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+  }
+  </script>
+  <link rel="stylesheet" href="../assets/style.css" />
+  <script defer src="../assets/shared.js"></script>
+  <style>
+    #out { display: grid; gap: 8px; margin-top: 14px; }
+    .id-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px 8px 14px; }
+    .id-val { font-size: 13.5px; word-break: break-all; line-height: 1.45; }
+    .id-row .btn { flex: 0 0 auto; min-height: 28px; padding: 0 10px; font-size: 12px; }
+    .id-row .idx { flex: 0 0 auto; color: var(--text-3); font-size: 11px; font-family: var(--font-mono); }
+  </style>
+</head>
+<body>
+  <header id="site-header" class="topbar"></header>
+  <main class="container">
+    <section class="hero">
+      <span class="badge">Security · Crypto</span>
+      <h1>Bulk UUID, ULID &amp; Secret Generator</h1>
+      <p>Mint cryptographically secure identifiers and API secrets in bulk: UUID v4, sortable UUID v7, ULID, NanoID, and 256-bit hex or base64 keys. Everything is generated locally in your browser with the Web Crypto API.</p>
+    </section>
+
+    <section class="panel">
+      <label class="label">Algorithm</label>
+      <div class="chip-row" id="algo-row"></div>
+
+      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-top:16px">
+        <div style="flex:0 0 110px">
+          <label class="label" for="count">How many</label>
+          <input id="count" class="input mono" type="number" min="1" max="100" step="1" value="5" />
+        </div>
+        <div id="len-wrap" style="flex:0 0 130px;display:none">
+          <label class="label" for="len">Length</label>
+          <input id="len" class="input mono" type="number" min="8" max="64" step="1" value="21" />
+        </div>
+        <button id="gen" class="btn btn-primary" type="button">Generate</button>
+        <button id="copy-all" class="btn" type="button">Copy all</button>
+      </div>
+
+      <div id="status" style="margin-top:16px;font-size:13.5px;color:var(--text-2)"></div>
+
+      <div class="stat-grid" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr))">
+        <div class="stat">
+          <div class="stat-label">Entropy per ID</div>
+          <div class="stat-value" id="stat-bits">—</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Characters</div>
+          <div class="stat-value" id="stat-len">—</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">IDs in batch</div>
+          <div class="stat-value" id="stat-count">—</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Generated (UTC)</div>
+          <div class="stat-value" id="stat-time" style="font-size:14px;line-height:1.5">—</div>
+        </div>
+      </div>
+
+      <div id="out" aria-live="polite"></div>
+    </section>
+
+    <section id="affiliate-slot" class="affiliate-slot" data-tags="uuid,security,crypto,dev"></section>
+
+    <section class="faq">
+      <details open>
+        <summary>Are these identifiers cryptographically secure?</summary>
+        <p>Yes. Every byte comes from <code>crypto.getRandomValues()</code>, the browser's CSPRNG — never <code>Math.random()</code>. NanoID uses rejection sampling so each symbol is uniformly distributed, and UUID/ULID version and variant bits are set per RFC 4122 / RFC 9562.</p>
+      </details>
+      <details>
+        <summary>When should I use UUID v7 or ULID instead of UUID v4?</summary>
+        <p>Both embed a 48-bit millisecond timestamp at the front, so they sort chronologically and keep B-tree indexes compact when used as database primary keys. UUID v7 is a standard 36-character UUID with 74 random bits; ULID is a 26-character Crockford Base32 string with 80 random bits. UUID v4 remains the best pick when ordering must not leak creation time.</p>
+      </details>
+    </section>
+  </main>
+  <footer id="site-footer"></footer>
+
+  <script>
+    (function () {
+      "use strict";
+
+      const B32 = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+      const NA = "useandom-26T198340PX75pxJACKVERYMINDBUSHWOLF_GQZbfghjklqvwyzrict";
+      const $ = id => document.getElementById(id);
+
+      const ALGOS = [
+        { id: "uuidv7", label: "UUID v7", bits: 74, chars: 36, note: "48-bit Unix-ms timestamp + 74 random bits · RFC 9562" },
+        { id: "uuidv4", label: "UUID v4", bits: 122, chars: 36, note: "122 random bits · RFC 4122 version 4" },
+        { id: "ulid", label: "ULID", bits: 80, chars: 26, note: "48-bit timestamp + 80 random bits · Crockford Base32" },
+        { id: "nanoid", label: "NanoID", bits: null, chars: 21, note: "64-symbol URL-safe alphabet · uniform rejection sampling" },
+        { id: "hex256", label: "Hex 256-bit", bits: 256, chars: 64, note: "32 random bytes as lowercase hex · API key material" },
+        { id: "b64", label: "Base64 256-bit", bits: 256, chars: 43, note: "32 random bytes as base64url without padding" }
+      ];
+
+      const algoRow = $("algo-row");
+      const outEl = $("out");
+      const statusEl = $("status");
+      const countEl = $("count");
+      const lenEl = $("len");
+      const lenWrap = $("len-wrap");
+
+      let current = "uuidv7";
+      let values = [];
+
+      algoRow.innerHTML = ALGOS.map(a =>
+        `<button class="chip${a.id === current ? " active" : ""}" type="button" data-algo="${a.id}">${a.label}</button>`
+      ).join("");
+
+      algoRow.addEventListener("click", e => {
+        const btn = e.target.closest("button[data-algo]");
+        if (!btn) return;
+        current = btn.dataset.algo;
+        algoRow.querySelectorAll("button").forEach(b => b.classList.toggle("active", b.dataset.algo === current));
+        lenWrap.style.display = current === "nanoid" ? "" : "none";
+        generate();
+      });
+
+      function clampInt(v, min, max, dflt) {
+        const n = parseInt(v, 10);
+        if (!Number.isFinite(n)) return dflt;
+        return Math.min(max, Math.max(min, n));
+      }
+
+      function hex(bytes) {
+        let s = "";
+        for (const b of bytes) s += b.toString(16).padStart(2, "0");
+        return s;
+      }
+
+      function uuidFromBytes(b) {
+        const h = hex(b);
+        return h.slice(0, 8) + "-" + h.slice(8, 12) + "-" + h.slice(12, 16) + "-" + h.slice(16, 20) + "-" + h.slice(20);
+      }
+
+      function uuidv4() {
+        const b = crypto.getRandomValues(new Uint8Array(16));
+        b[6] = (b[6] & 0x0f) | 0x40;
+        b[8] = (b[8] & 0x3f) | 0x80;
+        return uuidFromBytes(b);
+      }
+
+      function uuidv7() {
+        const b = crypto.getRandomValues(new Uint8Array(16));
+        const ts = Date.now();
+        b[0] = Math.floor(ts / 1099511627776) & 0xff; // 2^40
+        b[1] = Math.floor(ts / 4294967296) & 0xff;    // 2^32
+        b[2] = Math.floor(ts / 16777216) & 0xff;      // 2^24
+        b[3] = Math.floor(ts / 65536) & 0xff;         // 2^16
+        b[4] = Math.floor(ts / 256) & 0xff;           // 2^8
+        b[5] = ts & 0xff;
+        b[6] = (b[6] & 0x0f) | 0x70;
+        b[8] = (b[8] & 0x3f) | 0x80;
+        return uuidFromBytes(b);
+      }
+
+      function ulid() {
+        let ts = Date.now();
+        let time = "";
+        for (let i = 0; i < 10; i++) {
+          time = B32[ts % 32] + time;
+          ts = Math.floor(ts / 32);
+        }
+        const r = crypto.getRandomValues(new Uint8Array(16));
+        let rand = "";
+        for (let i = 0; i < 16; i++) rand += B32[r[i] & 31];
+        return time + rand;
+      }
+
+      function nanoid(size) {
+        const limit = 256 - (256 % NA.length);
+        let id = "";
+        while (id.length < size) {
+          const bytes = crypto.getRandomValues(new Uint8Array(size - id.length + 8));
+          for (let i = 0; i < bytes.length && id.length < size; i++) {
+            if (bytes[i] < limit) id += NA[bytes[i] % NA.length];
+          }
+        }
+        return id;
+      }
+
+      function randomBytes(n) {
+        return crypto.getRandomValues(new Uint8Array(n));
+      }
+
+      function b64url() {
+        let s = "";
+        for (const b of randomBytes(32)) s += String.fromCharCode(b);
+        return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+      }
+
+      function makeOne() {
+        if (current === "uuidv4") return uuidv4();
+        if (current === "uuidv7") return uuidv7();
+        if (current === "ulid") return ulid();
+        if (current === "nanoid") return nanoid(clampInt(lenEl.value, 8, 64, 21));
+        if (current === "hex256") return hex(randomBytes(32));
+        return b64url();
+      }
+
+      function render() {
+        outEl.innerHTML = values.map((v, i) => `
+          <div class="id-row">
+            <span class="idx">${String(i + 1).padStart(2, "0")}</span>
+            <span class="id-val mono">${v}</span>
+            <button class="btn" type="button" data-copy="${i}">Copy</button>
+          </div>`).join("");
+      }
+
+      function generate() {
+        if (!(window.crypto && window.crypto.getRandomValues)) {
+          outEl.innerHTML = "";
+          statusEl.innerHTML = `<span class="status-err">This browser does not expose the Web Crypto API (crypto.getRandomValues). Serve the page over HTTPS or localhost.</span>`;
+          return;
+        }
+        const count = clampInt(countEl.value, 1, 100, 5);
+        countEl.value = count;
+        if (current === "nanoid") {
+          const n = clampInt(lenEl.value, 8, 64, 21);
+          lenEl.value = n;
+        }
+        values = [];
+        for (let i = 0; i < count; i++) values.push(makeOne());
+        render();
+
+        const algo = ALGOS.find(a => a.id === current);
+        const bits = current === "nanoid" ? 6 * Number(lenEl.value) : algo.bits;
+        const chars = values.length ? values[0].length : 0;
+        $("stat-bits").textContent = bits + " bits";
+        $("stat-len").textContent = chars;
+        $("stat-count").textContent = values.length;
+        $("stat-time").textContent = new Date().toISOString().replace("T", " ").slice(0, 19);
+        statusEl.innerHTML = `<strong>${algo.label}</strong> · ${algo.note} <span class="status-ok">✓ CSPRNG</span>`;
+      }
+
+      outEl.addEventListener("click", e => {
+        const btn = e.target.closest("button[data-copy]");
+        if (!btn) return;
+        const v = values[Number(btn.dataset.copy)];
+        if (v) window.DFCopy(v, btn);
+      });
+
+      $("copy-all").addEventListener("click", e => {
+        if (values.length) window.DFCopy(values.join("\n"), e.currentTarget);
+      });
+
+      $("gen").addEventListener("click", generate);
+      countEl.addEventListener("change", generate);
+      lenEl.addEventListener("change", generate);
+      [countEl, lenEl].forEach(el => el.addEventListener("keydown", e => {
+        if (e.key === "Enter") { e.preventDefault(); generate(); }
+      }));
+
+      generate();
+    })();
+  </script>
+</body>
+</html>

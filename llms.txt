@@ -30,3 +30,4 @@
 - [OpenSSH ~/.ssh/config Host & ProxyJump Builder](https://tools.robinapi.top/tools/ssh-config-host-generator.html) (DevOps): Create clean SSH config blocks with IdentityFile, ProxyJump bastion hops, LocalForward tunnels, and keepalive defaults.
 - [Side-by-Side Text, Code & JSON Diff Checker](https://tools.robinapi.top/tools/text-json-side-by-side-diff.html) (Data): Compare two text snippets or normalized JSON objects line-by-line with added/removed highlights in your browser.
 - [Cron Expression Explainer & Next 10 Execution Times](https://tools.robinapi.top/tools/cron-expression-next-runs.html) (DevOps): Decode 5-field POSIX cron schedules into plain English and preview exact upcoming UTC and local run timestamps.
+- [Bulk UUID v4, UUID v7, ULID & Crypto Secret Generator](https://tools.robinapi.top/tools/uuid-ulid-nanoid-generator.html) (Security): Generate cryptographically secure UUIDv4, time-ordered UUIDv7, ULID, and 256-bit hex/base64 API keys via Web Crypto.

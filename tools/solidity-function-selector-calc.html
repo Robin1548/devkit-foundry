@@ -1,0 +1,860 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Solidity Function Selector &amp; Event Topic0 Calculator — DevKit Foundry</title>
+  <meta name="description" content="Compute 4-byte EVM function selectors and 32-byte event topic0 hashes from Solidity signatures directly in your browser." />
+  <link rel="stylesheet" href="../assets/style.css" />
+  <script defer src="../assets/shared.js"></script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "Solidity Function Selector & Event Topic0 Calculator",
+    "description": "Compute 4-byte EVM function selectors and 32-byte event topic0 hashes from Solidity signatures directly in your browser.",
+    "applicationCategory": "DeveloperApplication",
+    "operatingSystem": "Any",
+    "browserRequirements": "Requires JavaScript",
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+  }
+  </script>
+  <style>
+    .tool-intro {
+      margin: 8px 0 0;
+      color: var(--text-3);
+      font-size: 13px;
+    }
+    .panel-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .panel-head .label { margin-bottom: 2px; }
+    .hint {
+      margin: 0 0 10px;
+      color: var(--text-3);
+      font-size: 12.5px;
+    }
+    #sig-input {
+      min-height: 154px;
+      resize: vertical;
+      line-height: 1.6;
+      font-family: var(--font-mono);
+      font-size: 13px;
+    }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px 18px;
+      margin-top: 12px;
+    }
+    .check {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 13px;
+      color: var(--text-2);
+      cursor: pointer;
+      user-select: none;
+    }
+    .check input {
+      width: 15px;
+      height: 15px;
+      margin: 0;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+    .select-inline {
+      width: auto;
+      min-height: 34px;
+      padding: 5px 30px 5px 10px;
+      font-size: 13px;
+    }
+    .control-spacer { flex: 1 1 auto; }
+    .preset-label {
+      margin: 16px 0 6px;
+      font-size: 11.5px;
+      color: var(--text-3);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .status-line {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px 10px;
+      min-height: 22px;
+      margin-top: 14px;
+      font-size: 13px;
+    }
+    .status-neutral { color: var(--text-2); }
+    .status-warn { color: var(--warn); }
+    .status-sep { color: var(--text-3); }
+    .results-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .results-head h2 {
+      margin: 0;
+      font-size: 17px;
+      letter-spacing: -0.02em;
+    }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+    }
+    .btn-sm {
+      min-height: 30px;
+      padding: 0 10px;
+      font-size: 12px;
+      border-radius: 7px;
+    }
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      transform: none;
+    }
+    .stat-grid { margin-top: 16px; }
+    .stat-value.is-error { color: var(--err); }
+    .sig-list { margin-top: 12px; display: grid; gap: 10px; }
+    .sig-result {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 13px 14px;
+      min-width: 0;
+    }
+    .sig-result.is-collision {
+      border-color: color-mix(in srgb, var(--warn) 50%, var(--border));
+    }
+    .sig-head {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 7px 8px;
+    }
+    .sig-head code {
+      font-family: var(--font-mono);
+      font-size: 13.5px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      word-break: break-all;
+      min-width: 0;
+    }
+    .sig-head .badge-kind { color: var(--text-3); }
+    .sig-head .row-copy { margin-left: auto; flex-shrink: 0; }
+    .badge-warn {
+      color: var(--warn);
+      border-color: color-mix(in srgb, var(--warn) 40%, var(--border));
+    }
+    .badge-err {
+      color: var(--err);
+      border-color: color-mix(in srgb, var(--err) 40%, var(--border));
+    }
+    .sig-source {
+      margin-top: 7px;
+      font-size: 11.5px;
+      color: var(--text-3);
+      word-break: break-all;
+    }
+    .sig-source code {
+      font-family: var(--font-mono);
+      color: var(--text-2);
+    }
+    .value-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 9px;
+      margin-top: 11px;
+    }
+    .value-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 11px;
+      min-width: 0;
+    }
+    .value-label {
+      display: block;
+      margin-bottom: 4px;
+      font-size: 10.5px;
+      color: var(--text-3);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .value-line {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+    .value-line code {
+      flex: 1 1 auto;
+      min-width: 0;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      word-break: break-all;
+      font-variant-numeric: tabular-nums;
+    }
+    .value-line .btn { flex: 0 0 auto; }
+    .parse-error {
+      background: color-mix(in srgb, var(--err) 6%, var(--surface-2));
+      border: 1px solid color-mix(in srgb, var(--err) 28%, var(--border));
+      border-radius: 10px;
+      padding: 11px 13px;
+      min-width: 0;
+    }
+    .parse-error-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .parse-error-head code {
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      color: var(--text-2);
+      word-break: break-all;
+    }
+    .parse-error-msg {
+      margin: 7px 0 0;
+      color: var(--err);
+      font-size: 12.5px;
+    }
+    .empty-state {
+      padding: 30px 16px;
+      text-align: center;
+      color: var(--text-3);
+      font-size: 13px;
+      border: 1px dashed var(--border-strong);
+      border-radius: 10px;
+      margin-top: 12px;
+    }
+    .footnote {
+      margin: 14px 0 0;
+      color: var(--text-3);
+      font-size: 12px;
+      line-height: 1.6;
+    }
+    .footnote code { font-family: var(--font-mono); }
+    @media (max-width: 560px) {
+      .panel { padding: 16px; }
+      .sig-head .row-copy { margin-left: 0; }
+    }
+  </style>
+</head>
+<body>
+  <header id="site-header" class="topbar"></header>
+  <main class="container">
+    <section class="hero">
+      <span class="badge">Web3 · Ethereum</span>
+      <h1>Solidity Function Selector &amp; Event Topic0 Calculator</h1>
+      <p>Turn Solidity function, event, and custom-error signatures into 4-byte EVM selectors and 32-byte Keccak-256 topic0 hashes. Everything runs locally in your browser.</p>
+    </section>
+
+    <section class="panel" aria-labelledby="input-label">
+      <div class="panel-head">
+        <div>
+          <label class="label" id="input-label" for="sig-input">Solidity signatures — one per line</label>
+          <p class="hint">Accepts function/event/error declarations, parameter names, visibility modifiers, and Solidity type aliases.</p>
+        </div>
+        <button id="reset-sample" class="btn" type="button">Load sample</button>
+      </div>
+
+      <textarea id="sig-input" class="mono" spellcheck="false" autocomplete="off" aria-describedby="sig-help">function transfer(address to, uint256 amount)
+function balanceOf(address owner)
+function approve(address spender, uint256 amount)
+event Transfer(address indexed from, address indexed to, uint256 value)
+event Approval(address indexed owner, address indexed spender, uint256 value)
+error InsufficientBalance(address account, uint256 available, uint256 required)</textarea>
+      <p id="sig-help" class="tool-intro">Parameter names are stripped automatically so copied source declarations hash to the same canonical signature.</p>
+
+      <div class="controls">
+        <label class="check" for="canonicalize">
+          <input id="canonicalize" type="checkbox" checked />
+          Canonicalize types
+        </label>
+        <label class="check" for="kind-override">
+          Treat as
+          <select id="kind-override" class="select-inline">
+            <option value="auto" selected>Auto-detect</option>
+            <option value="function">Function</option>
+            <option value="event">Event</option>
+            <option value="error">Custom error</option>
+          </select>
+        </label>
+        <span class="control-spacer"></span>
+        <button id="clear-input" class="btn" type="button">Clear</button>
+      </div>
+
+      <p class="preset-label">Load an example set</p>
+      <div id="presets" class="chip-row" aria-label="Example signature sets">
+        <button class="chip" type="button" data-preset="erc20">ERC-20</button>
+        <button class="chip" type="button" data-preset="erc721">ERC-721</button>
+        <button class="chip" type="button" data-preset="uniswap">Uniswap V2</button>
+        <button class="chip" type="button" data-preset="events">Events</button>
+        <button class="chip" type="button" data-preset="errors">Custom errors</button>
+      </div>
+
+      <div id="sig-status" class="status-line" aria-live="polite"></div>
+    </section>
+
+    <section class="panel" aria-labelledby="results-title">
+      <div class="results-head">
+        <h2 id="results-title">Computed selectors &amp; topic0 hashes</h2>
+        <div class="actions">
+          <button id="copy-json" class="btn btn-sm" type="button" title="Copy all results as JSON">Copy JSON</button>
+          <button id="copy-selectors" class="btn btn-sm" type="button" title="Copy each 4-byte selector, one per line">Copy selectors</button>
+          <button id="copy-topics" class="btn btn-sm" type="button" title="Copy each 32-byte topic0 hash, one per line">Copy topic0s</button>
+        </div>
+      </div>
+      <div id="stats" class="stat-grid"></div>
+      <div id="results" class="sig-list" aria-live="polite"></div>
+      <p class="footnote">A selector is <code>keccak256(canonicalSignature)[0..4]</code>; an event topic0 is the full 32-byte hash. Selector collisions are flagged automatically. Keccak-256 here is Ethereum&rsquo;s pre-NIST variant, not SHA3-256.</p>
+    </section>
+
+    <section id="affiliate-slot" class="affiliate-slot" data-tags="solidity,web3,ethereum,security,dev"></section>
+
+    <section class="faq" aria-labelledby="faq-title">
+      <h2 id="faq-title" style="font-size:18px;margin:0 0 4px;letter-spacing:-0.02em;">Frequently asked questions</h2>
+      <details>
+        <summary>What is the difference between a function selector and an event topic0?</summary>
+        <p>A function or custom-error selector is the first 4 bytes of <code>keccak256</code> over its canonical signature, such as <code>transfer(address,uint256)</code> → <code>0xa9059cbb</code>. An event topic0 is the full 32-byte hash of the event signature, such as <code>Transfer(address,address,uint256)</code> → <code>0xddf252ad…b3ef</code>. This calculator shows both values for every line so you can use either form.</p>
+      </details>
+      <details>
+        <summary>Do parameter names and the <code>indexed</code> keyword change the hash?</summary>
+        <p>No. Canonical signatures contain only the function or event name and its ABI types. With &ldquo;Canonicalize types&rdquo; enabled, this tool strips parameter names, visibility and data-location keywords, and event <code>indexed</code> markers, then normalizes aliases such as <code>uint</code> → <code>uint256</code> and <code>byte</code> → <code>bytes1</code>. Uncheck it to keep parameter names in the hashed text; ABI-only keywords are still removed.</p>
+      </details>
+    </section>
+  </main>
+  <footer id="site-footer"></footer>
+
+  <script>
+  (function () {
+    "use strict";
+
+    var MASK64 = (1n << 64n) - 1n;
+    var ROUNDS = 24;
+    var ROUND_CONSTANTS = [
+      0x0000000000000001n, 0x0000000000008082n, 0x800000000000808an, 0x8000000080008000n,
+      0x000000000000808bn, 0x0000000080000001n, 0x8000000080008081n, 0x8000000000008009n,
+      0x000000000000008an, 0x0000000000000088n, 0x0000000080008009n, 0x000000008000000an,
+      0x000000008000808bn, 0x800000000000008bn, 0x8000000000008089n, 0x8000000000008003n,
+      0x8000000000008002n, 0x8000000000000080n, 0x000000000000800an, 0x800000008000000an,
+      0x8000000080008081n, 0x8000000000008080n, 0x0000000080000001n, 0x8000000080008008n
+    ];
+    var ROTATIONS = [
+      [0, 36, 3, 41, 18],
+      [1, 44, 10, 45, 2],
+      [62, 6, 43, 15, 61],
+      [28, 55, 25, 21, 56],
+      [27, 20, 39, 8, 14]
+    ];
+
+    function rotateLeft64(value, amount) {
+      if (amount === 0) return value & MASK64;
+      var shift = BigInt(amount);
+      return ((value << shift) | (value >> (64n - shift))) & MASK64;
+    }
+
+    function keccakF1600(state) {
+      var c = new Array(5);
+      var d = new Array(5);
+      var b = new Array(25);
+      for (var round = 0; round < ROUNDS; round++) {
+        for (var x = 0; x < 5; x++) {
+          c[x] = state[x] ^ state[x + 5] ^ state[x + 10] ^ state[x + 15] ^ state[x + 20];
+        }
+        for (var x2 = 0; x2 < 5; x2++) {
+          d[x2] = c[(x2 + 4) % 5] ^ rotateLeft64(c[(x2 + 1) % 5], 1);
+        }
+        for (var i = 0; i < 25; i++) {
+          state[i] = (state[i] ^ d[i % 5]) & MASK64;
+        }
+        for (var x3 = 0; x3 < 5; x3++) {
+          for (var y3 = 0; y3 < 5; y3++) {
+            b[y3 + 5 * ((2 * x3 + 3 * y3) % 5)] = rotateLeft64(state[x3 + 5 * y3], ROTATIONS[x3][y3]);
+          }
+        }
+        for (var x4 = 0; x4 < 5; x4++) {
+          for (var y4 = 0; y4 < 5; y4++) {
+            state[x4 + 5 * y4] = (b[x4 + 5 * y4] ^ ((~b[((x4 + 1) % 5) + 5 * y4]) & b[((x4 + 2) % 5) + 5 * y4])) & MASK64;
+          }
+        }
+        state[0] = (state[0] ^ ROUND_CONSTANTS[round]) & MASK64;
+      }
+    }
+
+    function keccak256Hex(text) {
+      var bytes = new TextEncoder().encode(text);
+      var rate = 136;
+      var padLength = rate - (bytes.length % rate);
+      var padded = new Uint8Array(bytes.length + padLength);
+      padded.set(bytes);
+      padded[bytes.length] ^= 0x01;
+      padded[padded.length - 1] ^= 0x80;
+
+      var state = new Array(25).fill(0n);
+      for (var offset = 0; offset < padded.length; offset += rate) {
+        for (var lane = 0; lane < rate / 8; lane++) {
+          var value = 0n;
+          for (var byteIndex = 7; byteIndex >= 0; byteIndex--) {
+            value = (value << 8n) | BigInt(padded[offset + lane * 8 + byteIndex]);
+          }
+          state[lane] ^= value;
+        }
+        keccakF1600(state);
+      }
+
+      var output = "";
+      for (var word = 0; word < 4; word++) {
+        var wordValue = state[word];
+        for (var shiftByte = 0; shiftByte < 8; shiftByte++) {
+          output += Number(wordValue & 0xffn).toString(16).padStart(2, "0");
+          wordValue >>= 8n;
+        }
+      }
+      return output;
+    }
+
+    function escapeHtml(value) {
+      return String(value).replace(/[&<>"']/g, function (character) {
+        return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[character];
+      });
+    }
+
+    function findMatchingParenthesis(text, openIndex) {
+      var depth = 0;
+      for (var i = openIndex; i < text.length; i++) {
+        if (text[i] === "(") depth++;
+        else if (text[i] === ")") {
+          depth--;
+          if (depth === 0) return i;
+        }
+      }
+      return -1;
+    }
+
+    function splitTopLevel(text) {
+      var parts = [];
+      var current = "";
+      var depth = 0;
+      for (var i = 0; i < text.length; i++) {
+        var character = text[i];
+        if (character === "(" || character === "[") depth++;
+        else if (character === ")" || character === "]") depth--;
+        if (character === "," && depth === 0) {
+          parts.push(current);
+          current = "";
+        } else {
+          current += character;
+        }
+      }
+      if (depth !== 0) throw new Error("Unbalanced brackets in parameter list");
+      if (current.trim() !== "" || parts.length > 0) parts.push(current);
+      return parts;
+    }
+
+    var TYPE_ALIASES = {
+      uint: "uint256",
+      int: "int256",
+      byte: "bytes1",
+      fixed: "fixed128x18",
+      ufixed: "ufixed128x18"
+    };
+
+    function normalizeBaseType(base) {
+      if (TYPE_ALIASES[base]) return TYPE_ALIASES[base];
+      if (base === "address" || base === "bool" || base === "string" || base === "bytes" || base === "function") {
+        return base;
+      }
+      var match = base.match(/^bytes(\d+)$/);
+      if (match) {
+        var byteSize = Number(match[1]);
+        if (byteSize >= 1 && byteSize <= 32) return base;
+        throw new Error("bytesN must be between 1 and 32");
+      }
+      match = base.match(/^(u?)int(\d+)$/);
+      if (match) {
+        var intSize = Number(match[2]);
+        if (intSize >= 8 && intSize <= 256 && intSize % 8 === 0) return base;
+        throw new Error("intN must be 8–256 and a multiple of 8");
+      }
+      match = base.match(/^(u?)fixed(\d+)x(\d+)$/);
+      if (match) {
+        var fixedBits = Number(match[2]);
+        var decimals = Number(match[3]);
+        if (fixedBits >= 8 && fixedBits <= 256 && fixedBits % 8 === 0 && decimals <= 80) return base;
+        throw new Error("Invalid fixed-point type");
+      }
+      if (base.indexOf("tuple(") === 0) {
+        var close = findMatchingParenthesis(base, 5);
+        if (close !== base.length - 1) throw new Error("Malformed tuple type");
+        var tupleInner = base.slice(6, -1).trim();
+        var tupleParts = tupleInner ? splitTopLevel(tupleInner) : [];
+        return "(" + tupleParts.map(canonicalType).join(",") + ")";
+      }
+      throw new Error('Unsupported type "' + base + '"');
+    }
+
+    function canonicalType(parameter) {
+      var cleaned = parameter.replace(/\b(indexed|memory|calldata|storage|payable)\b/g, " ").trim();
+      if (cleaned === "") throw new Error("Empty parameter type");
+
+      var base;
+      var rest;
+      if (cleaned[0] === "(") {
+        var tupleClose = findMatchingParenthesis(cleaned, 0);
+        if (tupleClose < 0) throw new Error("Unbalanced tuple type");
+        base = cleaned.slice(0, tupleClose + 1);
+        rest = cleaned.slice(tupleClose + 1).trim();
+      } else {
+        var typeMatch = cleaned.match(/^[^\s\[\]]+/);
+        if (!typeMatch) throw new Error("Missing parameter type");
+        base = typeMatch[0];
+        rest = cleaned.slice(base.length).trim();
+      }
+
+      var arraySuffix = "";
+      while (rest.charAt(0) === "[") {
+        var bracketClose = rest.indexOf("]");
+        if (bracketClose < 0) throw new Error("Unbalanced array suffix");
+        var arrayLength = rest.slice(1, bracketClose).trim();
+        if (arrayLength !== "" && !/^\d+$/.test(arrayLength)) {
+          throw new Error("Array length must be a number");
+        }
+        arraySuffix += "[" + arrayLength + "]";
+        rest = rest.slice(bracketClose + 1).trim();
+      }
+
+      if (rest !== "" && !/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(rest)) {
+        throw new Error('Unexpected token "' + rest + '" in parameter');
+      }
+
+      if (base.charAt(0) === "(") {
+        var inner = base.slice(1, -1).trim();
+        var innerParts = inner ? splitTopLevel(inner) : [];
+        base = "(" + innerParts.map(canonicalType).join(",") + ")";
+      } else {
+        base = normalizeBaseType(base);
+      }
+      return base + arraySuffix;
+    }
+
+    function cleanRawParameter(parameter) {
+      var cleaned = parameter
+        .replace(/\b(indexed|memory|calldata|storage|payable)\b/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+      if (cleaned === "") throw new Error("Empty parameter");
+      return cleaned;
+    }
+
+    function parseSignature(line, shouldCanonicalize) {
+      var source = line.trim().replace(/;+\s*$/, "");
+      var kind = null;
+      var kindMatch = source.match(/^(function|event|error)\b/i);
+      if (kindMatch) {
+        kind = kindMatch[1].toLowerCase();
+        source = source.slice(kindMatch[0].length).trim();
+      }
+
+      var openIndex = source.indexOf("(");
+      if (openIndex < 0) throw new Error("Missing parameter list");
+      var name = source.slice(0, openIndex).trim();
+      if (!/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(name)) {
+        throw new Error("Invalid signature name");
+      }
+      var closeIndex = findMatchingParenthesis(source, openIndex);
+      if (closeIndex < 0) throw new Error("Unbalanced parentheses");
+
+      var parameterText = source.slice(openIndex + 1, closeIndex).trim();
+      var parameterParts = parameterText ? splitTopLevel(parameterText) : [];
+      var parameters = shouldCanonicalize
+        ? parameterParts.map(canonicalType)
+        : parameterParts.map(cleanRawParameter);
+
+      return {
+        kind: kind || "function",
+        signature: name + "(" + parameters.join(",") + ")"
+      };
+    }
+
+    var SAMPLE = [
+      "function transfer(address to, uint256 amount)",
+      "function balanceOf(address owner)",
+      "function approve(address spender, uint256 amount)",
+      "event Transfer(address indexed from, address indexed to, uint256 value)",
+      "event Approval(address indexed owner, address indexed spender, uint256 value)",
+      "error InsufficientBalance(address account, uint256 available, uint256 required)"
+    ].join("\n");
+
+    var PRESETS = {
+      erc20: [
+        "function totalSupply()",
+        "function balanceOf(address owner)",
+        "function transfer(address to, uint256 amount)",
+        "function allowance(address owner, address spender)",
+        "function approve(address spender, uint256 amount)",
+        "function transferFrom(address from, address to, uint256 amount)",
+        "event Transfer(address indexed from, address indexed to, uint256 value)",
+        "event Approval(address indexed owner, address indexed spender, uint256 value)"
+      ],
+      erc721: [
+        "function ownerOf(uint256 tokenId)",
+        "function balanceOf(address owner)",
+        "function safeTransferFrom(address from, address to, uint256 tokenId)",
+        "function safeTransferFrom(address from, address to, uint256 tokenId, bytes data)",
+        "function tokenURI(uint256 tokenId)",
+        "event Transfer(address indexed from, address indexed to, uint256 indexed tokenId)",
+        "event Approval(address indexed owner, address indexed approved, uint256 indexed tokenId)",
+        "event ApprovalForAll(address indexed owner, address indexed operator, bool approved)"
+      ],
+      uniswap: [
+        "function swapExactTokensForTokens(uint256 amountIn, uint256 amountOutMin, address[] path, address to, uint256 deadline)",
+        "function swapExactETHForTokens(uint256 amountOutMin, address[] path, address to, uint256 deadline)",
+        "function getAmountsOut(uint256 amountIn, address[] path)",
+        "function getPair(address tokenA, address tokenB)",
+        "event Swap(address indexed sender, uint256 amount0In, uint256 amount1In, uint256 amount0Out, uint256 amount1Out, address indexed to)",
+        "event Sync(uint112 reserve0, uint112 reserve1)"
+      ],
+      events: [
+        "event Transfer(address indexed from, address indexed to, uint256 value)",
+        "event Approval(address indexed owner, address indexed spender, uint256 value)",
+        "event Deposit(address indexed dst, uint256 wad)",
+        "event Withdrawal(address indexed src, uint256 wad)",
+        "event OwnershipTransferred(address indexed previousOwner, address indexed newOwner)"
+      ],
+      errors: [
+        "error Unauthorized()",
+        "error InsufficientBalance(address account, uint256 available, uint256 required)",
+        "error ERC20InsufficientAllowance(address spender, uint256 allowance, uint256 needed)",
+        "error OwnableUnauthorizedAccount(address account)",
+        "error ReentrancyGuardReentrantCall()"
+      ]
+    };
+
+    var KIND_LABELS = { function: "Function", event: "Event", error: "Custom error" };
+    var inputEl = document.getElementById("sig-input");
+    var canonicalizeEl = document.getElementById("canonicalize");
+    var kindOverrideEl = document.getElementById("kind-override");
+    var statusEl = document.getElementById("sig-status");
+    var statsEl = document.getElementById("stats");
+    var resultsEl = document.getElementById("results");
+    var presetsEl = document.getElementById("presets");
+    var copyJsonBtn = document.getElementById("copy-json");
+    var copySelectorsBtn = document.getElementById("copy-selectors");
+    var copyTopicsBtn = document.getElementById("copy-topics");
+    var computed = [];
+
+    function plural(count, singular, pluralForm) {
+      return count + " " + (count === 1 ? singular : pluralForm);
+    }
+
+    function analyze() {
+      var lines = inputEl.value.split(/\r?\n/);
+      var shouldCanonicalize = canonicalizeEl.checked;
+      var overrideKind = kindOverrideEl.value;
+      var rows = [];
+      var errors = [];
+
+      lines.forEach(function (line, index) {
+        var trimmed = line.trim();
+        if (trimmed === "" || trimmed.indexOf("//") === 0 || trimmed.indexOf("#") === 0) return;
+        try {
+          var parsed = parseSignature(trimmed, shouldCanonicalize);
+          var kind = overrideKind === "auto" ? parsed.kind : overrideKind;
+          var hash = keccak256Hex(parsed.signature);
+          rows.push({
+            signature: parsed.signature,
+            selector: "0x" + hash.slice(0, 8),
+            topic0: "0x" + hash,
+            kind: kind,
+            source: trimmed,
+            duplicate: false,
+            collision: false
+          });
+        } catch (error) {
+          errors.push({
+            line: index + 1,
+            input: trimmed,
+            message: error && error.message ? error.message : "Unable to parse signature"
+          });
+        }
+      });
+
+      var signatureCounts = new Map();
+      rows.forEach(function (row) {
+        signatureCounts.set(row.signature, (signatureCounts.get(row.signature) || 0) + 1);
+      });
+
+      var selectorGroups = new Map();
+      rows.forEach(function (row) {
+        if (!selectorGroups.has(row.selector)) selectorGroups.set(row.selector, new Set());
+        selectorGroups.get(row.selector).add(row.signature);
+      });
+
+      rows.forEach(function (row) {
+        row.duplicate = signatureCounts.get(row.signature) > 1;
+        row.collision = selectorGroups.get(row.selector).size > 1;
+      });
+
+      var duplicateEntries = rows.filter(function (row) { return row.duplicate; }).length;
+      var collisionGroups = 0;
+      selectorGroups.forEach(function (group) { if (group.size > 1) collisionGroups++; });
+
+      computed = rows;
+      renderStatus(rows.length, errors.length, duplicateEntries, collisionGroups);
+      renderStats(rows, selectorGroups.size, errors.length);
+      renderResults(rows, errors);
+      var hasResults = rows.length > 0;
+      copyJsonBtn.disabled = !hasResults;
+      copySelectorsBtn.disabled = !hasResults;
+      copyTopicsBtn.disabled = !hasResults;
+    }
+
+    function renderStatus(validCount, errorCount, duplicateCount, collisionCount) {
+      var parts = [];
+      if (validCount > 0) {
+        parts.push('<span class="status-ok">✓ ' + plural(validCount, "signature", "signatures") + " hashed locally</span>");
+      }
+      if (errorCount > 0) {
+        parts.push('<span class="status-err">' + plural(errorCount, "parse error", "parse errors") + "</span>");
+      }
+      if (duplicateCount > 0) {
+        parts.push('<span class="status-warn">' + plural(duplicateCount, "duplicate entry", "duplicate entries") + "</span>");
+      }
+      if (collisionCount > 0) {
+        parts.push('<span class="status-warn">' + plural(collisionCount, "4-byte collision", "4-byte collisions") + "</span>");
+      }
+      if (parts.length === 0) {
+        parts.push('<span class="status-neutral">Paste one Solidity signature per line to compute selectors.</span>');
+      }
+      statusEl.innerHTML = parts.join('<span class="status-sep">·</span>');
+    }
+
+    function renderStats(rows, uniqueSelectors, errorCount) {
+      var eventCount = rows.filter(function (row) { return row.kind === "event"; }).length;
+      statsEl.innerHTML =
+        '<div class="stat"><div class="stat-label">Valid signatures</div><div class="stat-value">' + rows.length + "</div></div>" +
+        '<div class="stat"><div class="stat-label">Unique selectors</div><div class="stat-value">' + uniqueSelectors + "</div></div>" +
+        '<div class="stat"><div class="stat-label">Events (topic0)</div><div class="stat-value">' + eventCount + "</div></div>" +
+        '<div class="stat"><div class="stat-label">Parse errors</div><div class="stat-value' + (errorCount > 0 ? " is-error" : "") + '">' + errorCount + "</div></div>";
+    }
+
+    function renderResults(rows, errors) {
+      if (rows.length === 0 && errors.length === 0) {
+        resultsEl.innerHTML = '<div class="empty-state">No signatures yet. Add a function or event signature above, or load one of the example sets.</div>';
+        return;
+      }
+
+      var html = rows.map(function (row) {
+        var kindLabel = KIND_LABELS[row.kind] || "Signature";
+        var badges = "";
+        if (row.duplicate) badges += ' <span class="badge badge-warn">Duplicate</span>';
+        if (row.collision) badges += ' <span class="badge badge-err">Collision</span>';
+        var sourceLine = row.source !== row.signature
+          ? '<div class="sig-source">Input: <code>' + escapeHtml(row.source) + "</code></div>"
+          : "";
+
+        return '<article class="sig-result' + (row.collision ? " is-collision" : "") + '" data-kind="' + row.kind + '">' +
+          '<div class="sig-head">' +
+            '<span class="badge badge-kind">' + escapeHtml(kindLabel) + "</span>" +
+            "<code>" + escapeHtml(row.signature) + "</code>" +
+            badges +
+            '<button class="btn btn-sm row-copy" type="button" data-copy="' + escapeHtml(row.signature) + '" title="Copy canonical signature">Copy sig</button>' +
+          "</div>" +
+          sourceLine +
+          '<div class="value-grid">' +
+            '<div class="value-box">' +
+              '<span class="value-label">4-byte selector</span>' +
+              '<div class="value-line"><code>' + escapeHtml(row.selector) + "</code>" +
+                '<button class="btn btn-sm" type="button" data-copy="' + escapeHtml(row.selector) + '" title="Copy selector">Copy</button>' +
+              "</div>" +
+            "</div>" +
+            '<div class="value-box">' +
+              '<span class="value-label">32-byte topic0 / full hash</span>' +
+              '<div class="value-line"><code>' + escapeHtml(row.topic0) + "</code>" +
+                '<button class="btn btn-sm" type="button" data-copy="' + escapeHtml(row.topic0) + '" title="Copy topic0 hash">Copy</button>' +
+              "</div>" +
+            "</div>" +
+          "</div>" +
+        "</article>";
+      }).join("");
+
+      var errorHtml = errors.map(function (error) {
+        return '<div class="parse-error">' +
+          '<div class="parse-error-head"><span class="badge badge-err">Line ' + error.line + "</span>" +
+          "<code>" + escapeHtml(error.input) + "</code></div>" +
+          '<p class="parse-error-msg">' + escapeHtml(error.message) + "</p>" +
+        "</div>";
+      }).join("");
+
+      resultsEl.innerHTML = html + errorHtml;
+    }
+
+    inputEl.addEventListener("input", analyze);
+    canonicalizeEl.addEventListener("change", analyze);
+    kindOverrideEl.addEventListener("change", analyze);
+
+    document.getElementById("reset-sample").addEventListener("click", function () {
+      inputEl.value = SAMPLE;
+      analyze();
+      inputEl.focus();
+    });
+
+    document.getElementById("clear-input").addEventListener("click", function () {
+      inputEl.value = "";
+      analyze();
+      inputEl.focus();
+    });
+
+    presetsEl.addEventListener("click", function (event) {
+      var button = event.target.closest("button[data-preset]");
+      if (!button) return;
+      var preset = PRESETS[button.getAttribute("data-preset")];
+      if (!preset) return;
+      inputEl.value = preset.join("\n");
+      analyze();
+      inputEl.focus();
+    });
+
+    resultsEl.addEventListener("click", function (event) {
+      var button = event.target.closest("button[data-copy]");
+      if (!button || typeof window.DFCopy !== "function") return;
+      window.DFCopy(button.getAttribute("data-copy"), button);
+    });
+
+    copyJsonBtn.addEventListener("click", function () {
+      var payload = computed.map(function (row) {
+        return {
+          signature: row.signature,
+          kind: row.kind,
+          selector: row.selector,
+          topic0: row.topic0
+        };
+      });
+      window.DFCopy(JSON.stringify(payload, null, 2), copyJsonBtn);
+    });
+
+    copySelectorsBtn.addEventListener("click", function () {
+      window.DFCopy(computed.map(function (row) { return row.selector; }).join("\n"), copySelectorsBtn);
+    });
+
+    copyTopicsBtn.addEventListener("click", function () {
+      window.DFCopy(computed.map(function (row) { return row.topic0; }).join("\n"), copyTopicsBtn);
+    });
+
+    analyze();
+  })();
+  </script>
+</body>
+</html>

@@ -140,6 +140,20 @@
         "dev"
       ],
       "createdAt": "2026-11-29"
+    },
+    {
+      "slug": "solidity-function-selector-calc",
+      "title": "Solidity Function Selector & Event Topic0 Calculator",
+      "description": "Compute 4-byte EVM function selectors and 32-byte event topic0 hashes from Solidity signatures directly in your browser.",
+      "category": "Web3",
+      "tags": [
+        "solidity",
+        "web3",
+        "ethereum",
+        "security",
+        "dev"
+      ],
+      "createdAt": "2026-11-29"
     }
   ]
 }

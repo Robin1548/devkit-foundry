@@ -154,6 +154,19 @@
         "dev"
       ],
       "createdAt": "2026-11-29"
+    },
+    {
+      "slug": "docker-compose-to-run",
+      "title": "Docker Run ↔ Docker Compose Converter",
+      "description": "Convert docker run CLI commands into clean docker-compose.yml manifests instantly in your browser.",
+      "category": "DevOps",
+      "tags": [
+        "docker",
+        "devops",
+        "infra",
+        "yaml"
+      ],
+      "createdAt": "2026-11-29"
     }
   ]
 }

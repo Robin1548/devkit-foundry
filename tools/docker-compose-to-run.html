@@ -1,0 +1,1404 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Docker Run ↔ Docker Compose Converter — DevKit Foundry</title>
+  <meta name="description" content="Convert docker run CLI commands into clean docker-compose.yml manifests instantly in your browser." />
+  <link rel="stylesheet" href="../assets/style.css" />
+  <script defer src="../assets/shared.js"></script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "Docker Run ↔ Docker Compose Converter",
+    "description": "Convert docker run CLI commands into clean docker-compose.yml manifests instantly in your browser, and turn Compose services back into docker run commands.",
+    "applicationCategory": "DeveloperApplication",
+    "operatingSystem": "Any",
+    "browserRequirements": "Requires JavaScript",
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+    "featureList": [
+      "docker run to docker-compose.yml conversion",
+      "docker-compose.yml to docker run conversion",
+      "Ports, volumes, environment, healthchecks, limits and restart policies",
+      "100% client-side, no uploads"
+    ]
+  }
+  </script>
+  <style>
+    #src, #out {
+      min-height: 300px;
+      max-height: 520px;
+      font-size: 12.5px;
+      line-height: 1.6;
+      tab-size: 2;
+    }
+    #src { resize: vertical; }
+    #out {
+      margin: 0;
+      padding: 14px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: auto;
+      white-space: pre;
+    }
+    .pane-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 6px;
+    }
+    .notes-list {
+      margin: 0;
+      padding-left: 18px;
+      color: var(--text-2);
+      font-size: 12.5px;
+      line-height: 1.6;
+    }
+    .notes-list li { margin: 2px 0; }
+    .hint { color: var(--text-3); font-size: 12px; }
+  </style>
+</head>
+<body>
+  <header id="site-header" class="topbar"></header>
+  <main class="container">
+    <section class="hero">
+      <span class="badge">DevOps · Containers</span>
+      <h1>Docker Run ↔ Docker Compose Converter</h1>
+      <p>Paste a <code>docker run</code> command to get a clean <code>docker-compose.yml</code> — or drop in a Compose file to get the equivalent CLI. Parsing happens entirely in your browser.</p>
+    </section>
+
+    <section class="panel">
+      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between">
+        <div class="chip-row" id="mode-row" role="tablist" aria-label="Conversion direction">
+          <button class="chip active" type="button" role="tab" aria-selected="true" data-mode="run2compose">docker run → compose</button>
+          <button class="chip" type="button" role="tab" aria-selected="false" data-mode="compose2run">compose → docker run</button>
+        </div>
+        <button id="swap" class="btn" type="button" title="Feed the output back in as input">⇄ Reverse output</button>
+      </div>
+      <div class="chip-row" id="presets" style="margin-top:12px"></div>
+    </section>
+
+    <section class="split" style="margin-bottom:18px">
+      <div class="panel" style="margin-bottom:0">
+        <div class="pane-head">
+          <label class="label" for="src" id="src-label" style="margin:0">docker run command</label>
+          <button id="clear" class="chip" type="button">Clear</button>
+        </div>
+        <textarea id="src" class="mono" spellcheck="false" autocapitalize="off" autocorrect="off" rows="16"></textarea>
+        <div id="status" style="margin-top:10px;font-size:13px"></div>
+      </div>
+
+      <div class="panel" style="margin-bottom:0">
+        <div class="pane-head">
+          <span class="label" id="out-label" style="margin:0">docker-compose.yml</span>
+          <button id="copy" class="btn btn-primary" type="button">Copy</button>
+        </div>
+        <pre id="out" class="mono" aria-live="polite"></pre>
+        <div id="notes" style="margin-top:10px;font-size:12.5px"></div>
+      </div>
+    </section>
+
+    <section id="affiliate-slot" class="affiliate-slot" data-tags="docker,devops,infra,yaml"></section>
+
+    <section class="faq">
+      <details open>
+        <summary>Is my docker command uploaded anywhere?</summary>
+        <p>No. The parser, the YAML writer and the YAML reader are plain JavaScript running in this tab. Nothing is sent to a server, logged or stored — you can even use the page offline once it has loaded.</p>
+      </details>
+      <details>
+        <summary>What happens to flags that Compose cannot express?</summary>
+        <p>Flags such as <code>--rm</code>, <code>-P/--publish-all</code> or <code>--link</code> have no direct Compose key. They are listed under “Notes” next to the output so nothing disappears silently, while everything with an equivalent (<code>--name</code>, <code>-p</code>, <code>-e</code>, <code>-v</code>, <code>--network</code>, <code>--health-cmd</code>, <code>--memory</code>, <code>--cpus</code>, <code>--restart</code> and many more) is converted.</p>
+      </details>
+    </section>
+  </main>
+  <footer id="site-footer"></footer>
+
+  <script>
+    /* ------------------------------------------------------------------ *
+     * Samples
+     * ------------------------------------------------------------------ */
+    const SAMPLE_RUN = [
+      "docker run -d \\",
+      "  --name web-app \\",
+      "  --restart unless-stopped \\",
+      "  -p 8080:80 \\",
+      "  -p 127.0.0.1:8443:443 \\",
+      "  -e NODE_ENV=production \\",
+      "  -e TZ=UTC \\",
+      "  -v /srv/nginx/nginx.conf:/etc/nginx/nginx.conf:ro \\",
+      "  -v web-cache:/var/cache/nginx \\",
+      "  --network appnet \\",
+      '  --health-cmd "curl -fsS http://localhost/ || exit 1" \\',
+      "  --health-interval 30s \\",
+      "  --memory 512m \\",
+      "  --cpus 1.5 \\",
+      "  nginx:1.27-alpine"
+    ].join("\n");
+
+    const SAMPLE_COMPOSE = [
+      "services:",
+      "  api:",
+      "    image: node:20-alpine",
+      "    container_name: api",
+      "    command: [\"node\", \"server.js\"]",
+      "    ports:",
+      "      - \"3000:3000\"",
+      "    environment:",
+      "      NODE_ENV: production",
+      "      DATABASE_URL: postgres://app:secret@db:5432/app",
+      "    volumes:",
+      "      - ./src:/app/src:ro",
+      "      - api-data:/app/data",
+      "    restart: unless-stopped",
+      "    depends_on:",
+      "      - db",
+      "  db:",
+      "    image: postgres:16",
+      "    environment:",
+      "      POSTGRES_PASSWORD: secret",
+      "    volumes:",
+      "      - db-data:/var/lib/postgresql/data",
+      "volumes:",
+      "  api-data:",
+      "  db-data:"
+    ].join("\n");
+
+    const PRESETS = {
+      run2compose: [
+        { label: "nginx + bind mount", value: "docker run -d --name web -p 8080:80 -v /srv/site:/usr/share/nginx/html:ro --restart unless-stopped nginx:1.27-alpine" },
+        { label: "Postgres + volume", value: "docker run -d --name pg -e POSTGRES_PASSWORD=secret -e POSTGRES_DB=app -v pgdata:/var/lib/postgresql/data -p 5432:5432 postgres:16-alpine" },
+        { label: "Node API + limits", value: "docker run -d --name api --network appnet -p 3000:3000 -e NODE_ENV=production -w /app --memory 512m --cpus 1 node:20-alpine node server.js" },
+        { label: "Interactive shell", value: 'docker run -it --rm --name shell -v "$PWD":/work -w /work ubuntu:24.04 bash' }
+      ],
+      compose2run: [
+        { label: "web + db", value: SAMPLE_COMPOSE },
+        { label: "redis + healthcheck", value: "services:\n  cache:\n    image: redis:7-alpine\n    ports:\n      - \"6379:6379\"\n    healthcheck:\n      test: [\"CMD\", \"redis-cli\", \"ping\"]\n      interval: 10s\n      retries: 5" },
+        { label: "single service", value: "services:\n  whoami:\n    image: traefik/whoami\n    ports:\n      - \"8000:80\"" }
+      ]
+    };
+
+    /* ------------------------------------------------------------------ *
+     * Shell-style tokenizer for docker run commands
+     * ------------------------------------------------------------------ */
+    function shellSplit(input) {
+      const tokens = [];
+      const s = String(input).replace(/\\\r?\n/g, " ");
+      let cur = "";
+      let has = false;
+      for (let i = 0; i < s.length; i++) {
+        const c = s[i];
+        if (c === "'") {
+          has = true;
+          i++;
+          while (i < s.length && s[i] !== "'") { cur += s[i]; i++; }
+        } else if (c === '"') {
+          has = true;
+          i++;
+          while (i < s.length && s[i] !== '"') {
+            if (s[i] === "\\" && i + 1 < s.length) {
+              const n = s[i + 1];
+              if (n === '"' || n === "\\" || n === "$" || n === "`") { cur += n; i += 2; continue; }
+            }
+            cur += s[i]; i++;
+          }
+        } else if (c === "\\") {
+          const n = s[i + 1];
+          if (n === undefined) { has = true; }
+          else if (/\s/.test(n) || n === '"' || n === "'" || n === "\\" || n === "$" || n === "`") {
+            cur += n; has = true; i++;
+          } else {
+            /* Keep Windows-style path separators intact. */
+            cur += "\\"; has = true;
+          }
+        } else if (/\s/.test(c)) {
+          if (has) { tokens.push(cur); cur = ""; has = false; }
+        } else {
+          cur += c; has = true;
+        }
+      }
+      if (has) tokens.push(cur);
+      return tokens;
+    }
+
+    function normalizeDockerRun(text) {
+      const lines = String(text).split("\n").filter(l => !/^\s*#/.test(l));
+      let s = lines.join("\n").replace(/\\\r?\n/g, " ").trim();
+      s = s.replace(/^\$\s*/, "");
+      s = s.replace(/^docker\s+(?:container\s+)?run\b/, " ");
+      return s.trim();
+    }
+
+    const RUN_VALUE_FLAGS = new Set([
+      "--name", "--publish", "--env", "--env-file", "--volume", "--mount", "--volumes-from",
+      "--tmpfs", "--expose", "--network", "--network-alias", "--hostname", "--workdir", "--user",
+      "--entrypoint", "--restart", "--memory", "--memory-swap", "--memory-reservation", "--cpus",
+      "--cpu-shares", "--cpuset-cpus", "--platform", "--pull", "--pid", "--ipc", "--label",
+      "--label-file", "--cap-add", "--cap-drop", "--device", "--device-cgroup-rule", "--dns",
+      "--dns-search", "--dns-option", "--add-host", "--ulimit", "--security-opt", "--sysctl",
+      "--group-add", "--log-driver", "--log-opt", "--stop-signal", "--stop-timeout", "--shm-size",
+      "--health-cmd", "--health-interval", "--health-retries", "--health-timeout",
+      "--health-start-period", "--mac-address", "--ip", "--ip6", "--link", "--attach",
+      "--detach-keys", "--cidfile", "--runtime", "--gpus", "--blkio-weight", "--userns",
+      "--cgroup-parent", "--cgroupns", "--storage-opt", "--annotation", "--pids-limit",
+      "--cpu-period", "--cpu-quota", "--kernel-memory"
+    ]);
+
+    const RUN_BOOL_FLAGS = new Set([
+      "--detach", "--interactive", "--tty", "--rm", "--privileged", "--init", "--read-only",
+      "--publish-all", "--no-healthcheck", "--quiet", "--sig-proxy", "--oom-kill-disable",
+      "--disable-content-trust", "--help"
+    ]);
+
+    const RUN_SHORT_VALUE = {
+      p: "--publish", e: "--env", v: "--volume", w: "--workdir", u: "--user",
+      m: "--memory", l: "--label", h: "--hostname", c: "--cpu-shares", a: "--attach"
+    };
+
+    const RUN_SHORT_BOOL = new Set(["d", "i", "t", "P", "q"]);
+
+    function newRunConfig() {
+      return {
+        image: null, command: [], name: null, ports: [], expose: [], env: [], envFiles: [],
+        volumes: [], mounts: [], volumesFrom: [], tmpfs: [], networks: [], aliases: [],
+        hostname: null, workdir: null, user: null, entrypoint: null, restart: null,
+        stdin: false, tty: false, rm: false, publishAll: false, privileged: false,
+        init: false, readOnly: false, capAdd: [], capDrop: [], devices: [], dns: [],
+        extraHosts: [], labels: [], logDriver: null, logOpts: [], health: {},
+        stopSignal: null, stopTimeout: null, shmSize: null, securityOpt: [], sysctls: [],
+        ulimits: [], memory: null, memorySwap: null, memoryReservation: null, cpus: null,
+        cpuShares: null, cpuset: null, platform: null, pull: null, pid: null, ipc: null,
+        groupAdd: [], mac: null, warnings: []
+      };
+    }
+
+    function parseDockerRun(text) {
+      const tokens = shellSplit(normalizeDockerRun(text));
+      if (!tokens.length) throw new Error("Nothing to convert — the input is empty.");
+      const cfg = newRunConfig();
+      const positionals = [];
+
+      for (let i = 0; i < tokens.length; i++) {
+        const tok = tokens[i];
+
+        if (tok === "--") {
+          for (let k = i + 1; k < tokens.length; k++) positionals.push(tokens[k]);
+          break;
+        }
+
+        if (tok.startsWith("--")) {
+          let flag = tok;
+          let value = null;
+          const eq = tok.indexOf("=");
+          if (eq > 2) { flag = tok.slice(0, eq); value = tok.slice(eq + 1); }
+          if (value === null) {
+            if (RUN_BOOL_FLAGS.has(flag)) {
+              value = true;
+            } else if (RUN_VALUE_FLAGS.has(flag)) {
+              if (i + 1 < tokens.length) value = tokens[++i];
+              else { cfg.warnings.push("Flag " + flag + " expects a value but none was given."); continue; }
+            } else {
+              value = true;
+            }
+          }
+          applyRunFlag(cfg, flag, value);
+          continue;
+        }
+
+        if (tok.length > 1 && tok[0] === "-" && !/^-\d/.test(tok)) {
+          const chars = tok.slice(1);
+          for (let k = 0; k < chars.length; k++) {
+            const ch = chars[k];
+            if (RUN_SHORT_VALUE[ch]) {
+              let val = chars.slice(k + 1);
+              if (val.startsWith("=")) val = val.slice(1);
+              if (!val) {
+                if (i + 1 < tokens.length) val = tokens[++i];
+                else { cfg.warnings.push("Flag -" + ch + " expects a value but none was given."); break; }
+              }
+              applyRunFlag(cfg, RUN_SHORT_VALUE[ch], val);
+              break;
+            }
+            if (RUN_SHORT_BOOL.has(ch)) { applyRunFlag(cfg, "-" + ch, true); continue; }
+            cfg.warnings.push("Unsupported flag -" + ch + " was ignored.");
+          }
+          continue;
+        }
+
+        /* The first bare token is the image; everything after it is the command. */
+        for (let k = i; k < tokens.length; k++) positionals.push(tokens[k]);
+        break;
+      }
+
+      if (!positionals.length) {
+        throw new Error("No image found. Expected: docker run [OPTIONS] IMAGE [COMMAND] [ARG...]");
+      }
+      cfg.image = positionals[0];
+      cfg.command = positionals.slice(1);
+      return cfg;
+    }
+
+    function applyRunFlag(c, flag, v) {
+      const str = () => String(v);
+      switch (flag) {
+        case "-d": case "--detach": break;
+        case "-i": case "--interactive": c.stdin = true; break;
+        case "-t": case "--tty": c.tty = true; break;
+        case "-q": case "--quiet": break;
+        case "--rm": c.rm = true; break;
+        case "--name": c.name = str(); break;
+        case "-p": case "--publish": c.ports.push(str()); break;
+        case "-P": case "--publish-all": c.publishAll = true; break;
+        case "-e": case "--env": c.env.push(str()); break;
+        case "--env-file": c.envFiles.push(str()); break;
+        case "-v": case "--volume": c.volumes.push(str()); break;
+        case "--mount": c.mounts.push(str()); break;
+        case "--volumes-from": c.volumesFrom.push(str()); break;
+        case "--tmpfs": c.tmpfs.push(str()); break;
+        case "--expose": c.expose.push(str()); break;
+        case "--network": c.networks.push(str()); break;
+        case "--network-alias": c.aliases.push(str()); break;
+        case "-h": case "--hostname": c.hostname = str(); break;
+        case "-w": case "--workdir": c.workdir = str(); break;
+        case "-u": case "--user": c.user = str(); break;
+        case "--entrypoint": c.entrypoint = str(); break;
+        case "--restart": c.restart = str(); break;
+        case "--privileged": c.privileged = true; break;
+        case "--init": c.init = true; break;
+        case "--read-only": c.readOnly = true; break;
+        case "--cap-add": c.capAdd.push(str()); break;
+        case "--cap-drop": c.capDrop.push(str()); break;
+        case "--device": c.devices.push(str()); break;
+        case "--dns": c.dns.push(str()); break;
+        case "--add-host": c.extraHosts.push(str()); break;
+        case "-l": case "--label": c.labels.push(str()); break;
+        case "--log-driver": c.logDriver = str(); break;
+        case "--log-opt": c.logOpts.push(str()); break;
+        case "--health-cmd": c.health.cmd = str(); break;
+        case "--health-interval": c.health.interval = str(); break;
+        case "--health-timeout": c.health.timeout = str(); break;
+        case "--health-retries": c.health.retries = str(); break;
+        case "--health-start-period": c.health.startPeriod = str(); break;
+        case "--no-healthcheck": c.health.disable = true; break;
+        case "--stop-signal": c.stopSignal = str(); break;
+        case "--stop-timeout": c.stopTimeout = str(); break;
+        case "--shm-size": c.shmSize = str(); break;
+        case "--security-opt": c.securityOpt.push(str()); break;
+        case "--sysctl": c.sysctls.push(str()); break;
+        case "--ulimit": c.ulimits.push(str()); break;
+        case "-m": case "--memory": c.memory = str(); break;
+        case "--memory-swap": c.memorySwap = str(); break;
+        case "--memory-reservation": c.memoryReservation = str(); break;
+        case "--cpus": c.cpus = str(); break;
+        case "-c": case "--cpu-shares": c.cpuShares = str(); break;
+        case "--cpuset-cpus": c.cpuset = str(); break;
+        case "--platform": c.platform = str(); break;
+        case "--pull": c.pull = str(); break;
+        case "--pid": c.pid = str(); break;
+        case "--ipc": c.ipc = str(); break;
+        case "--group-add": c.groupAdd.push(str()); break;
+        case "--mac-address": c.mac = str(); break;
+        case "-a": case "--attach": break;
+        case "--gpus":
+          c.warnings.push("--gpus has no portable Compose key; use deploy.resources.reservations.devices.");
+          break;
+        case "--link":
+          c.warnings.push("--link is legacy and has no Compose equivalent; put both services on one network instead.");
+          break;
+        case "--ip": case "--ip6":
+          c.warnings.push(flag + " must be set as networks.<name>.ipv4_address / ipv6_address in Compose — add it manually.");
+          break;
+        case "--help":
+          break;
+        default:
+          c.warnings.push("Unsupported flag " + flag + " was ignored.");
+          break;
+      }
+    }
+
+    /* ------------------------------------------------------------------ *
+     * Tiny YAML writer
+     * ------------------------------------------------------------------ */
+    function pad(n) { return " ".repeat(n); }
+
+    function isPlainObject(v) {
+      return !!v && typeof v === "object" && !Array.isArray(v);
+    }
+
+    function yamlScalar(v) {
+      if (v === null || v === undefined) return "";
+      if (typeof v === "number" || typeof v === "boolean") return String(v);
+      const s = String(v);
+      if (s === "") return '""';
+      const needsQuote =
+        /[\n\t\r]/.test(s) ||
+        /: |:$/.test(s) ||
+        /(^|\s)#/.test(s) ||
+        /^[\s\-?:,[\]{}&*!|>'"%@`]/.test(s) ||
+        /\s$/.test(s) ||
+        /^(true|false|yes|no|on|off|null|~)$/i.test(s) ||
+        /^[-+]?(\d[\d_]*)(\.\d*)?([eE][-+]?\d+)?$/.test(s) ||
+        /^0x[0-9a-f]+$/i.test(s) ||
+        /^\.(inf|nan)$/i.test(s) ||
+        /^\d[\d.]*(?::\d)/.test(s);
+      return needsQuote ? JSON.stringify(s) : s;
+    }
+
+    function emitObject(obj, indent) {
+      let out = "";
+      for (const key of Object.keys(obj)) {
+        const v = obj[key];
+        if (v === undefined) continue;
+        const k = /^[A-Za-z0-9_.-]+$/.test(key) ? key : JSON.stringify(key);
+        if (isPlainObject(v)) {
+          const inner = emitObject(v, indent + 2);
+          out += pad(indent) + k + ":\n" + (inner || pad(indent + 2) + "{}\n");
+        } else if (Array.isArray(v)) {
+          if (!v.length) continue;
+          out += pad(indent) + k + ":\n" + emitArray(v, indent + 2);
+        } else if (v === null) {
+          out += pad(indent) + k + ":\n";
+        } else {
+          out += pad(indent) + k + ": " + yamlScalar(v) + "\n";
+        }
+      }
+      return out;
+    }
+
+    function emitArray(arr, indent) {
+      let out = "";
+      for (const item of arr) {
+        if (isPlainObject(item)) {
+          const inner = emitObject(item, indent + 2);
+          const lines = inner.replace(/\n$/, "").split("\n");
+          lines[0] = pad(indent) + "- " + lines[0].slice(indent + 2);
+          out += lines.join("\n") + "\n";
+        } else if (Array.isArray(item)) {
+          out += pad(indent) + "-\n" + emitArray(item, indent + 2);
+        } else if (item === null) {
+          out += pad(indent) + "-\n";
+        } else {
+          out += pad(indent) + "- " + yamlScalar(item) + "\n";
+        }
+      }
+      return out;
+    }
+
+    /* ------------------------------------------------------------------ *
+     * Shared helpers
+     * ------------------------------------------------------------------ */
+    function addUnique(list, value) {
+      if (value && list.indexOf(value) === -1) list.push(value);
+    }
+
+    function splitVolumeSpec(spec) {
+      const s = String(spec);
+      const win = s.match(/^([A-Za-z]:[\\/][^:]*):([^:]*)(?::(.*))?$/);
+      if (win) return { source: win[1], target: win[2], mode: win[3] || "" };
+      const parts = s.split(":");
+      if (parts.length === 1) return { source: "", target: parts[0], mode: "" };
+      if (parts.length === 2) return { source: parts[0], target: parts[1], mode: "" };
+      return { source: parts[0], target: parts[1], mode: parts.slice(2).join(":") };
+    }
+
+    function isNamedVolume(source) {
+      if (!source) return false;
+      if (/^[.~]/.test(source)) return false;
+      if (source.startsWith("/") || source.startsWith("\\")) return false;
+      if (/^[A-Za-z]:[\\/]/.test(source)) return false;
+      if (source.indexOf("$") !== -1) return false;
+      return true;
+    }
+
+    function parseMountSpec(spec) {
+      const out = {};
+      for (const part of String(spec).split(",")) {
+        const piece = part.trim();
+        if (!piece) continue;
+        const idx = piece.indexOf("=");
+        const key = (idx === -1 ? piece : piece.slice(0, idx)).trim().toLowerCase();
+        const val = idx === -1 ? true : piece.slice(idx + 1);
+        if (key === "source" || key === "src") out.source = val;
+        else if (key === "destination" || key === "dst" || key === "target") out.target = val;
+        else if (key === "readonly" || key === "read-only" || key === "ro") out.read_only = true;
+        else if (key === "type") out.type = val;
+        else if (key === "volume-driver") out.volume_driver = val;
+        else out[key] = val;
+      }
+      return out;
+    }
+
+    function sanitizeName(name) {
+      const s = String(name || "")
+        .toLowerCase()
+        .replace(/[^a-z0-9._-]+/g, "-")
+        .replace(/^[-._]+|[-._]+$/g, "")
+        .slice(0, 63);
+      return s || "app";
+    }
+
+    function serviceName(cfg) {
+      if (cfg.name) return sanitizeName(cfg.name);
+      const last = String(cfg.image).split("/").pop().split("@")[0].split(":")[0];
+      return sanitizeName(last);
+    }
+
+    function toNumOrString(v) {
+      const s = String(v).trim();
+      return /^-?\d+$/.test(s) ? parseInt(s, 10) : s;
+    }
+
+    /* ------------------------------------------------------------------ *
+     * docker run -> docker-compose.yml
+     * ------------------------------------------------------------------ */
+    function runToCompose(text) {
+      const cfg = parseDockerRun(text);
+      const warnings = cfg.warnings.slice();
+      const svc = {};
+      const namedVolumes = [];
+      const networks = [];
+
+      svc.image = cfg.image;
+      if (cfg.name) svc.container_name = cfg.name;
+      if (cfg.platform) svc.platform = cfg.platform;
+      if (cfg.pull) svc.pull_policy = cfg.pull;
+      if (cfg.entrypoint !== null) {
+        if (/\s/.test(cfg.entrypoint)) {
+          warnings.push("`--entrypoint` takes a single executable; the value contains spaces, so double-check it.");
+        }
+        svc.entrypoint = [cfg.entrypoint];
+      }
+      if (cfg.command.length) svc.command = cfg.command.slice();
+      if (cfg.ports.length) svc.ports = cfg.ports.slice();
+      if (cfg.expose.length) svc.expose = cfg.expose.slice();
+
+      if (cfg.env.length) {
+        const bare = cfg.env.some(e => e.indexOf("=") === -1);
+        if (bare) {
+          svc.environment = cfg.env.slice();
+        } else {
+          const map = {};
+          for (const item of cfg.env) {
+            const idx = item.indexOf("=");
+            map[item.slice(0, idx)] = item.slice(idx + 1);
+          }
+          svc.environment = map;
+        }
+      }
+      if (cfg.envFiles.length) {
+        svc.env_file = cfg.envFiles.length === 1 ? cfg.envFiles[0] : cfg.envFiles.slice();
+      }
+
+      const vols = [];
+      for (const spec of cfg.volumes) {
+        const parsed = splitVolumeSpec(spec);
+        if (isNamedVolume(parsed.source)) addUnique(namedVolumes, parsed.source);
+        vols.push(spec);
+      }
+      for (const spec of cfg.mounts) {
+        const m = parseMountSpec(spec);
+        if (!m.target) {
+          warnings.push("Could not parse --mount \"" + spec + "\"; add it to the manifest by hand.");
+          continue;
+        }
+        const type = m.type || "volume";
+        if (type === "volume" && m.source) addUnique(namedVolumes, m.source);
+        const vol = { type: type };
+        if (m.source) vol.source = m.source;
+        vol.target = m.target;
+        if (m.read_only) vol.read_only = true;
+        vols.push(vol);
+      }
+      if (vols.length) svc.volumes = vols;
+      if (cfg.tmpfs.length) svc.tmpfs = cfg.tmpfs.slice();
+      if (cfg.volumesFrom.length) svc.volumes_from = cfg.volumesFrom.slice();
+
+      const special = cfg.networks.filter(n => n === "host" || n === "none" || n.indexOf("container:") === 0);
+      const named = cfg.networks.filter(n => n && n !== "bridge" && n !== "default" && special.indexOf(n) === -1);
+      if (special.length) {
+        svc.network_mode = special[0];
+        if (named.length || special.length > 1) {
+          warnings.push("Only one network mode can be expressed; the extra --network values were dropped.");
+        }
+      } else if (named.length) {
+        if (cfg.aliases.length) {
+          const nets = {};
+          named.forEach((n, idx) => { nets[n] = idx === 0 ? { aliases: cfg.aliases.slice() } : null; });
+          svc.networks = nets;
+        } else {
+          svc.networks = named.slice();
+        }
+        named.forEach(n => addUnique(networks, n));
+      }
+
+      if (cfg.hostname) svc.hostname = cfg.hostname;
+      if (cfg.user) svc.user = cfg.user;
+      if (cfg.workdir) svc.working_dir = cfg.workdir;
+      if (cfg.restart) svc.restart = cfg.restart;
+      if (cfg.stdin) svc.stdin_open = true;
+      if (cfg.tty) svc.tty = true;
+      if (cfg.privileged) svc.privileged = true;
+      if (cfg.init) svc.init = true;
+      if (cfg.readOnly) svc.read_only = true;
+      if (cfg.capAdd.length) svc.cap_add = cfg.capAdd.slice();
+      if (cfg.capDrop.length) svc.cap_drop = cfg.capDrop.slice();
+      if (cfg.devices.length) svc.devices = cfg.devices.slice();
+      if (cfg.dns.length) svc.dns = cfg.dns.slice();
+      if (cfg.extraHosts.length) svc.extra_hosts = cfg.extraHosts.slice();
+
+      if (cfg.labels.length) {
+        const bare = cfg.labels.some(l => l.indexOf("=") === -1);
+        if (bare) {
+          svc.labels = cfg.labels.slice();
+        } else {
+          const map = {};
+          for (const item of cfg.labels) {
+            const idx = item.indexOf("=");
+            map[item.slice(0, idx)] = item.slice(idx + 1);
+          }
+          svc.labels = map;
+        }
+      }
+
+      if (cfg.logDriver || cfg.logOpts.length) {
+        const logging = {};
+        if (cfg.logDriver) logging.driver = cfg.logDriver;
+        if (cfg.logOpts.length) {
+          const opts = {};
+          for (const item of cfg.logOpts) {
+            const idx = item.indexOf("=");
+            if (idx === -1) opts[item] = "";
+            else opts[item.slice(0, idx)] = item.slice(idx + 1);
+          }
+          logging.options = opts;
+        }
+        svc.logging = logging;
+      }
+
+      const h = cfg.health;
+      if (h.disable) {
+        svc.healthcheck = { disable: true };
+      } else if (h.cmd || h.interval || h.timeout || h.retries || h.startPeriod) {
+        const hc = {};
+        if (h.cmd) hc.test = ["CMD-SHELL", h.cmd];
+        if (h.interval) hc.interval = h.interval;
+        if (h.timeout) hc.timeout = h.timeout;
+        if (h.retries) hc.retries = toNumOrString(h.retries);
+        if (h.startPeriod) hc.start_period = h.startPeriod;
+        svc.healthcheck = hc;
+      }
+
+      if (cfg.stopSignal) svc.stop_signal = cfg.stopSignal;
+      if (cfg.stopTimeout) svc.stop_grace_period = cfg.stopTimeout + "s";
+      if (cfg.shmSize) svc.shm_size = cfg.shmSize;
+      if (cfg.securityOpt.length) svc.security_opt = cfg.securityOpt.slice();
+
+      if (cfg.sysctls.length) {
+        const map = {};
+        for (const item of cfg.sysctls) {
+          const idx = item.indexOf("=");
+          if (idx === -1) continue;
+          map[item.slice(0, idx)] = item.slice(idx + 1);
+        }
+        if (Object.keys(map).length) svc.sysctls = map;
+      }
+
+      if (cfg.ulimits.length) {
+        const map = {};
+        for (const item of cfg.ulimits) {
+          const idx = item.indexOf("=");
+          if (idx === -1) {
+            warnings.push("Could not parse --ulimit \"" + item + "\".");
+            continue;
+          }
+          const name = item.slice(0, idx);
+          const value = item.slice(idx + 1);
+          const bits = value.split(":");
+          map[name] = bits.length > 1
+            ? { soft: toNumOrString(bits[0]), hard: toNumOrString(bits[1]) }
+            : toNumOrString(bits[0]);
+        }
+        if (Object.keys(map).length) svc.ulimits = map;
+      }
+
+      if (cfg.memory) svc.mem_limit = cfg.memory;
+      if (cfg.memorySwap) svc.memswap_limit = cfg.memorySwap;
+      if (cfg.memoryReservation) svc.mem_reservation = cfg.memoryReservation;
+      if (cfg.cpus) svc.cpus = cfg.cpus;
+      if (cfg.cpuShares) svc.cpu_shares = cfg.cpuShares;
+      if (cfg.cpuset) svc.cpuset = cfg.cpuset;
+      if (cfg.pid) svc.pid = cfg.pid;
+      if (cfg.ipc) svc.ipc = cfg.ipc;
+      if (cfg.mac) svc.mac_address = cfg.mac;
+      if (cfg.groupAdd.length) svc.group_add = cfg.groupAdd.slice();
+
+      if (cfg.rm) warnings.push("`--rm` has no Compose key — use `docker compose run --rm` for one-off containers.");
+      if (cfg.publishAll) warnings.push("`-P/--publish-all` cannot be expressed in Compose; list each port explicitly.");
+      if (svc.networks) warnings.push("The network(s) must already exist: " + networks.map(n => "docker network create " + n).join(" · "));
+
+      const doc = { services: {} };
+      doc.services[serviceName(cfg)] = svc;
+      if (namedVolumes.length) {
+        const v = {};
+        namedVolumes.forEach(n => { v[n] = null; });
+        doc.volumes = v;
+      }
+      if (networks.length) {
+        const n = {};
+        networks.forEach(x => { n[x] = { external: true }; });
+        doc.networks = n;
+      }
+
+      return {
+        output: emitObject(doc, 0).replace(/\n+$/, "") + "\n",
+        notes: warnings,
+        info: "1 service · image " + cfg.image
+      };
+    }
+
+    /* ------------------------------------------------------------------ *
+     * Minimal YAML reader (mappings, sequences, flow collections, block scalars)
+     * ------------------------------------------------------------------ */
+    function parseYaml(text) {
+      const raw = String(text).replace(/\r\n?/g, "\n").split("\n");
+      let i = 0;
+
+      function indentOf(line) {
+        const m = line.match(/^ */);
+        return m ? m[0].length : 0;
+      }
+
+      function isIgnorable(line) {
+        const t = line.trim();
+        return t === "" || t.charAt(0) === "#" || t === "---" || t === "...";
+      }
+
+      function skipIgnorable() {
+        while (i < raw.length && isIgnorable(raw[i])) i++;
+      }
+
+      function stripComment(s) {
+        let inSingle = false;
+        let inDouble = false;
+        for (let k = 0; k < s.length; k++) {
+          const c = s[k];
+          if (inSingle) { if (c === "'") inSingle = false; continue; }
+          if (inDouble) {
+            if (c === "\\") { k++; continue; }
+            if (c === '"') inDouble = false;
+            continue;
+          }
+          if (c === "'") { inSingle = true; continue; }
+          if (c === '"') { inDouble = true; continue; }
+          if (c === "#" && (k === 0 || /\s/.test(s[k - 1]))) return s.slice(0, k).replace(/\s+$/, "");
+        }
+        return s.replace(/\s+$/, "");
+      }
+
+      function findColon(s) {
+        let inSingle = false;
+        let inDouble = false;
+        let depth = 0;
+        for (let k = 0; k < s.length; k++) {
+          const c = s[k];
+          if (inSingle) { if (c === "'") inSingle = false; continue; }
+          if (inDouble) {
+            if (c === "\\") { k++; continue; }
+            if (c === '"') inDouble = false;
+            continue;
+          }
+          if (c === "'") { inSingle = true; continue; }
+          if (c === '"') { inDouble = true; continue; }
+          if (c === "[" || c === "{") { depth++; continue; }
+          if (c === "]" || c === "}") { depth--; continue; }
+          if (c === ":" && depth === 0) {
+            const next = s[k + 1];
+            if (next === undefined || next === " " || next === "\t") return k;
+          }
+        }
+        return -1;
+      }
+
+      function splitFlow(s) {
+        const parts = [];
+        let cur = "";
+        let inSingle = false;
+        let inDouble = false;
+        let depth = 0;
+        for (let k = 0; k < s.length; k++) {
+          const c = s[k];
+          if (inSingle) { cur += c; if (c === "'") inSingle = false; continue; }
+          if (inDouble) {
+            cur += c;
+            if (c === "\\") { if (k + 1 < s.length) { cur += s[k + 1]; k++; } continue; }
+            if (c === '"') inDouble = false;
+            continue;
+          }
+          if (c === "'") { inSingle = true; cur += c; continue; }
+          if (c === '"') { inDouble = true; cur += c; continue; }
+          if (c === "[" || c === "{") { depth++; cur += c; continue; }
+          if (c === "]" || c === "}") { depth--; cur += c; continue; }
+          if (c === "," && depth === 0) { parts.push(cur.trim()); cur = ""; continue; }
+          cur += c;
+        }
+        if (cur.trim()) parts.push(cur.trim());
+        return parts;
+      }
+
+      function unquoteKey(s) {
+        const t = s.trim();
+        if (t.length >= 2 && t.charAt(0) === '"' && t.charAt(t.length - 1) === '"') {
+          try { return JSON.parse(t); } catch (_) { return t.slice(1, -1); }
+        }
+        if (t.length >= 2 && t.charAt(0) === "'" && t.charAt(t.length - 1) === "'") {
+          return t.slice(1, -1).replace(/''/g, "'");
+        }
+        return t;
+      }
+
+      function parseScalar(s) {
+        const t = s.trim();
+        if (t === "") return "";
+        if (t.length >= 2 && t.charAt(0) === '"' && t.charAt(t.length - 1) === '"') {
+          try { return JSON.parse(t); } catch (_) { return t.slice(1, -1); }
+        }
+        if (t.length >= 2 && t.charAt(0) === "'" && t.charAt(t.length - 1) === "'") {
+          return t.slice(1, -1).replace(/''/g, "'");
+        }
+        if (t.charAt(0) === "[" && t.charAt(t.length - 1) === "]") {
+          return splitFlow(t.slice(1, -1)).map(parseScalar);
+        }
+        if (t.charAt(0) === "{" && t.charAt(t.length - 1) === "}") {
+          const obj = {};
+          for (const part of splitFlow(t.slice(1, -1))) {
+            const idx = findColon(part);
+            if (idx === -1) continue;
+            obj[unquoteKey(part.slice(0, idx))] = parseScalar(part.slice(idx + 1));
+          }
+          return obj;
+        }
+        if (/^(true|True|TRUE)$/.test(t)) return true;
+        if (/^(false|False|FALSE)$/.test(t)) return false;
+        if (/^(null|Null|NULL|~)$/.test(t)) return null;
+        if (/^[-+]?\d+$/.test(t)) return parseInt(t, 10);
+        if (/^[-+]?(\d+\.\d*|\.\d+)$/.test(t)) return parseFloat(t);
+        return t;
+      }
+
+      function readBlockScalar(style, parentIndent) {
+        const lines = [];
+        let minIndent = Infinity;
+        while (i < raw.length) {
+          const line = raw[i];
+          if (line.trim() === "") { lines.push(""); i++; continue; }
+          const ind = indentOf(line);
+          if (ind <= parentIndent) break;
+          if (ind < minIndent) minIndent = ind;
+          lines.push(line);
+          i++;
+        }
+        while (lines.length && lines[lines.length - 1] === "") lines.pop();
+        if (minIndent === Infinity) minIndent = 0;
+        const content = lines.map(l => l.slice(minIndent));
+        if (style === "|") return content.join("\n");
+        let out = "";
+        for (const l of content) {
+          if (!l) out += "\n";
+          else if (!out) out = l;
+          else out += out.charAt(out.length - 1) === "\n" ? l : " " + l;
+        }
+        return out;
+      }
+
+      function parseMap(indent) {
+        const obj = {};
+        while (true) {
+          skipIgnorable();
+          if (i >= raw.length) break;
+          const line = raw[i];
+          const ind = indentOf(line);
+          if (ind < indent) break;
+          if (ind > indent) { i++; continue; }
+          const text = stripComment(line.trim());
+          if (!text) { i++; continue; }
+          if (text === "-" || text.slice(0, 2) === "- ") break;
+          const ci = findColon(text);
+          if (ci === -1) { i++; continue; }
+          const key = unquoteKey(text.slice(0, ci));
+          const rest = text.slice(ci + 1).trim();
+          i++;
+          if (rest === "") {
+            const save = i;
+            skipIgnorable();
+            if (i < raw.length) {
+              const ni = indentOf(raw[i]);
+              const nt = stripComment(raw[i].trim());
+              if (ni > indent) {
+                obj[key] = parseBlock(ni);
+              } else if (ni === indent && (nt === "-" || nt.slice(0, 2) === "- ")) {
+                obj[key] = parseSeq(indent);
+              } else {
+                i = save;
+                obj[key] = null;
+              }
+            } else {
+              obj[key] = null;
+            }
+          } else if (/^[|>][+-]?$/.test(rest)) {
+            obj[key] = readBlockScalar(rest.charAt(0), indent);
+          } else {
+            obj[key] = parseScalar(rest);
+          }
+        }
+        return obj;
+      }
+
+      function parseSeq(indent) {
+        const arr = [];
+        while (true) {
+          skipIgnorable();
+          if (i >= raw.length) break;
+          const line = raw[i];
+          if (indentOf(line) !== indent) break;
+          const text = stripComment(line.trim());
+          if (!(text === "-" || text.slice(0, 2) === "- ")) break;
+          const after = text.slice(1).trim();
+          if (after === "") {
+            i++;
+            skipIgnorable();
+            if (i < raw.length && indentOf(raw[i]) > indent) arr.push(parseBlock(indentOf(raw[i])));
+            else arr.push(null);
+          } else if (findColon(after) !== -1 && !/^[\[{'"|>]/.test(after)) {
+            const newIndent = indent + 2;
+            raw[i] = pad(newIndent) + after;
+            arr.push(parseMap(newIndent));
+          } else if (/^[|>][+-]?$/.test(after)) {
+            i++;
+            arr.push(readBlockScalar(after.charAt(0), indent));
+          } else {
+            i++;
+            arr.push(parseScalar(after));
+          }
+        }
+        return arr;
+      }
+
+      function parseBlock(indent) {
+        skipIgnorable();
+        if (i >= raw.length) return null;
+        if (indentOf(raw[i]) < indent) return null;
+        const text = stripComment(raw[i].trim());
+        if (text === "-" || text.slice(0, 2) === "- ") return parseSeq(indentOf(raw[i]));
+        return parseMap(indentOf(raw[i]));
+      }
+
+      skipIgnorable();
+      if (i >= raw.length) return null;
+      return parseBlock(indentOf(raw[i]));
+    }
+
+    /* ------------------------------------------------------------------ *
+     * docker-compose.yml -> docker run
+     * ------------------------------------------------------------------ */
+    function asArray(v) {
+      if (v === null || v === undefined) return [];
+      return Array.isArray(v) ? v : [v];
+    }
+
+    function durationToSeconds(v) {
+      const m = String(v).trim().match(/^(\d+(?:\.\d+)?)\s*(ms|s|m|h)?$/);
+      if (!m) return null;
+      const n = parseFloat(m[1]);
+      const unit = m[2] || "s";
+      const mult = unit === "ms" ? 0.001 : unit === "m" ? 60 : unit === "h" ? 3600 : 1;
+      return Math.round(n * mult * 1000) / 1000;
+    }
+
+    function shq(value) {
+      const s = String(value);
+      if (s === "") return "''";
+      if (/^[A-Za-z0-9_@%+=:,.\/~-]+$/.test(s)) return s;
+      if (/^\$[A-Za-z_][A-Za-z0-9_]*(\/[A-Za-z0-9_@%+=:,.\/~-]*)*$/.test(s)) return s;
+      return "'" + s.replace(/'/g, "'\\''") + "'";
+    }
+
+    /* Group each flag with its value so line wrapping never splits a pair. */
+    const OUT_BOOLEAN_FLAGS = new Set([
+      "-d", "-i", "-t", "-P", "-q", "--privileged", "--init", "--read-only",
+      "--rm", "--no-healthcheck", "--publish-all"
+    ]);
+
+    function formatCommand(tokens, maxLen) {
+      const limit = maxLen || 96;
+      const units = [];
+      for (let k = 0; k < tokens.length; k++) {
+        const tok = tokens[k];
+        const isFlag = tok.length > 1 && tok[0] === "-";
+        if (isFlag && !OUT_BOOLEAN_FLAGS.has(tok) && k + 1 < tokens.length) {
+          units.push(tok + " " + tokens[k + 1]);
+          k++;
+        } else {
+          units.push(tok);
+        }
+      }
+      const lines = [];
+      let cur = "";
+      for (const unit of units) {
+        if (!cur) cur = unit;
+        else if (cur.length + 1 + unit.length <= limit) cur += " " + unit;
+        else { lines.push(cur + " \\"); cur = "  " + unit; }
+      }
+      if (cur) lines.push(cur);
+      return lines.join("\n");
+    }
+
+    function serviceToRun(name, s, notes) {
+      const t = ["docker", "run", "-d"];
+      const add = (flag, val) => { t.push(flag, shq(val)); };
+
+      add("--name", s.container_name || name);
+      if (s.hostname) add("--hostname", s.hostname);
+      if (s.restart !== undefined && s.restart !== null) {
+        add("--restart", s.restart === false ? "no" : s.restart);
+      }
+      if (s.network_mode) {
+        add("--network", s.network_mode);
+      } else {
+        const nets = isPlainObject(s.networks) ? Object.keys(s.networks) : asArray(s.networks).map(String);
+        if (nets.length) {
+          add("--network", nets[0]);
+          if (isPlainObject(s.networks) && isPlainObject(s.networks[nets[0]])) {
+            for (const alias of asArray(s.networks[nets[0]].aliases)) add("--network-alias", alias);
+          }
+          if (nets.length > 1) {
+            notes.push("Service \"" + name + "\" joins " + nets.length + " networks, but docker run --network accepts only one — the extras were dropped.");
+          }
+        }
+      }
+
+      for (const p of asArray(s.ports)) {
+        if (isPlainObject(p)) {
+          let spec = "";
+          if (p.host_ip) spec += p.host_ip + ":";
+          if (p.published !== undefined && p.published !== null && p.published !== "") spec += p.published + ":";
+          spec += p.target;
+          if (p.protocol) spec += "/" + p.protocol;
+          add("-p", spec);
+        } else {
+          add("-p", p);
+        }
+      }
+      for (const e of asArray(s.expose)) add("--expose", e);
+
+      if (isPlainObject(s.environment)) {
+        for (const key of Object.keys(s.environment)) {
+          const v = s.environment[key];
+          add("-e", v === null || v === undefined ? key : key + "=" + v);
+        }
+      } else {
+        for (const e of asArray(s.environment)) add("-e", e);
+      }
+      for (const f of asArray(s.env_file)) add("--env-file", f);
+
+      for (const v of asArray(s.volumes)) {
+        if (isPlainObject(v)) {
+          if (v.type === "tmpfs") {
+            add("--tmpfs", v.target || v.destination || "");
+            continue;
+          }
+          if (!v.type || v.type === "bind" || v.type === "volume") {
+            const target = v.target || v.destination || "";
+            let spec = (v.source ? v.source + ":" : "") + target;
+            if (v.read_only) spec += ":ro";
+            add("-v", spec);
+          } else {
+            notes.push("Volume type \"" + v.type + "\" has no docker run equivalent.");
+          }
+        } else {
+          add("-v", v);
+        }
+      }
+      for (const v of asArray(s.volumes_from)) add("--volumes-from", v);
+      for (const v of asArray(s.tmpfs)) add("--tmpfs", v);
+
+      if (s.working_dir) add("-w", s.working_dir);
+      if (s.user) add("-u", s.user);
+
+      let cmdParts = [];
+      if (Array.isArray(s.command)) cmdParts = s.command.map(String);
+      else if (typeof s.command === "string") cmdParts = shellSplit(s.command);
+      else if (s.command !== undefined && s.command !== null) cmdParts = [String(s.command)];
+
+      if (s.entrypoint !== undefined && s.entrypoint !== null) {
+        const entry = Array.isArray(s.entrypoint) ? s.entrypoint.map(String) : [String(s.entrypoint)];
+        if (entry.length > 1) {
+          add("--entrypoint", entry[0]);
+          cmdParts = entry.slice(1).concat(cmdParts);
+          notes.push("Service \"" + name + "\": docker run accepts a single --entrypoint value, so the remaining entrypoint elements were prepended to the command.");
+        } else if (entry.length === 1) {
+          add("--entrypoint", entry[0]);
+        }
+      }
+
+      for (const c of asArray(s.cap_add)) add("--cap-add", c);
+      for (const c of asArray(s.cap_drop)) add("--cap-drop", c);
+      for (const d of asArray(s.devices)) add("--device", d);
+      for (const d of asArray(s.dns)) add("--dns", d);
+
+      if (isPlainObject(s.extra_hosts)) {
+        for (const key of Object.keys(s.extra_hosts)) add("--add-host", key + ":" + s.extra_hosts[key]);
+      } else {
+        for (const h of asArray(s.extra_hosts)) add("--add-host", h);
+      }
+
+      if (isPlainObject(s.labels)) {
+        for (const key of Object.keys(s.labels)) add("--label", key + "=" + s.labels[key]);
+      } else {
+        for (const l of asArray(s.labels)) add("--label", l);
+      }
+
+      if (isPlainObject(s.logging)) {
+        if (s.logging.driver) add("--log-driver", s.logging.driver);
+        if (isPlainObject(s.logging.options)) {
+          for (const key of Object.keys(s.logging.options)) add("--log-opt", key + "=" + s.logging.options[key]);
+        }
+      }
+
+      if (isPlainObject(s.healthcheck)) {
+        const hc = s.healthcheck;
+        if (hc.disable) {
+          t.push("--no-healthcheck");
+        } else {
+          const test = Array.isArray(hc.test) ? hc.test.map(String) : (hc.test ? [String(hc.test)] : []);
+          if (test.length) {
+            if (test[0] === "NONE") t.push("--no-healthcheck");
+            else if (test[0] === "CMD-SHELL") add("--health-cmd", test.slice(1).join(" "));
+            else if (test[0] === "CMD") {
+              add("--health-cmd", test.slice(1).join(" "));
+              notes.push("Service \"" + name + "\": the exec-form healthcheck was flattened into --health-cmd, which docker run executes through a shell.");
+            } else {
+              add("--health-cmd", test.join(" "));
+            }
+          }
+          if (hc.interval) add("--health-interval", hc.interval);
+          if (hc.timeout) add("--health-timeout", hc.timeout);
+          if (hc.retries !== undefined && hc.retries !== null) add("--health-retries", hc.retries);
+          if (hc.start_period) add("--health-start-period", hc.start_period);
+        }
+      }
+
+      if (s.stop_signal) add("--stop-signal", s.stop_signal);
+      if (s.stop_grace_period) {
+        const secs = durationToSeconds(s.stop_grace_period);
+        add("--stop-timeout", secs === null ? s.stop_grace_period : secs);
+      }
+      if (s.shm_size) add("--shm-size", s.shm_size);
+      for (const o of asArray(s.security_opt)) add("--security-opt", o);
+
+      if (isPlainObject(s.sysctls)) {
+        for (const key of Object.keys(s.sysctls)) add("--sysctl", key + "=" + s.sysctls[key]);
+      } else {
+        for (const x of asArray(s.sysctls)) add("--sysctl", x);
+      }
+
+      if (isPlainObject(s.ulimits)) {
+        for (const key of Object.keys(s.ulimits)) {
+          const v = s.ulimits[key];
+          if (isPlainObject(v)) add("--ulimit", key + "=" + v.soft + ":" + v.hard);
+          else add("--ulimit", key + "=" + v);
+        }
+      }
+
+      const limits = s.deploy && s.deploy.resources && s.deploy.resources.limits;
+      const mem = s.mem_limit || (limits && limits.memory);
+      if (mem) add("--memory", mem);
+      if (s.memswap_limit) add("--memory-swap", s.memswap_limit);
+      if (s.mem_reservation) add("--memory-reservation", s.mem_reservation);
+      const cpus = s.cpus || (limits && limits.cpus);
+      if (cpus) add("--cpus", cpus);
+      if (s.cpu_shares) add("--cpu-shares", s.cpu_shares);
+      if (s.cpuset) add("--cpuset-cpus", s.cpuset);
+
+      if (s.privileged) t.push("--privileged");
+      if (s.init) t.push("--init");
+      if (s.read_only) t.push("--read-only");
+      if (s.stdin_open) t.push("-i");
+      if (s.tty) t.push("-t");
+      if (s.ipc) add("--ipc", s.ipc);
+      if (s.pid) add("--pid", s.pid);
+      if (s.mac_address) add("--mac-address", s.mac_address);
+      for (const g of asArray(s.group_add)) add("--group-add", g);
+
+      const deps = isPlainObject(s.depends_on) ? Object.keys(s.depends_on) : asArray(s.depends_on).map(String);
+      if (deps.length) notes.push("Service \"" + name + "\" depends on " + deps.join(", ") + " — start those containers first.");
+
+      if (!s.image) {
+        notes.push("Service \"" + name + "\" has no image (it may be build-only); a placeholder was used.");
+        t.push("<image>");
+      } else {
+        t.push(shq(s.image));
+      }
+      for (const part of cmdParts) t.push(shq(part));
+
+      return t;
+    }
+
+    function composeToRun(text) {
+      const doc = parseYaml(text);
+      if (!isPlainObject(doc)) throw new Error("Could not read the YAML. Expected a Compose file with a services: block.");
+      let services;
+      if (isPlainObject(doc.services)) services = doc.services;
+      else if (doc.image) services = { app: doc };
+      else throw new Error("No `services:` block found. Paste a docker-compose.yml file.");
+
+      const names = Object.keys(services);
+      if (!names.length) throw new Error("The `services:` block is empty.");
+
+      const notes = [];
+      const chunks = names.map(name => {
+        const svc = isPlainObject(services[name]) ? services[name] : {};
+        const tokens = serviceToRun(name, svc, notes);
+        const body = formatCommand(tokens);
+        return names.length > 1 ? "# service: " + name + "\n" + body : body;
+      });
+
+      const declaredNets = isPlainObject(doc.networks) ? Object.keys(doc.networks) : [];
+      if (declaredNets.length) {
+        notes.push("Create the network(s) first if they do not exist: " + declaredNets.map(n => "docker network create " + n).join(" · "));
+      }
+
+      return {
+        output: chunks.join("\n\n") + "\n",
+        notes: notes,
+        info: names.length + (names.length === 1 ? " service" : " services")
+      };
+    }
+
+    /* ------------------------------------------------------------------ *
+     * UI
+     * ------------------------------------------------------------------ */
+    function init() {
+      const state = { mode: "run2compose", run2compose: SAMPLE_RUN, compose2run: SAMPLE_COMPOSE };
+      const els = {
+        src: document.getElementById("src"),
+        out: document.getElementById("out"),
+        status: document.getElementById("status"),
+        notes: document.getElementById("notes"),
+        presets: document.getElementById("presets"),
+        srcLabel: document.getElementById("src-label"),
+        outLabel: document.getElementById("out-label"),
+        copy: document.getElementById("copy"),
+        clear: document.getElementById("clear"),
+        swap: document.getElementById("swap")
+      };
+      if (!els.src || !els.out) return;
+
+      function setStatus(text, isError) {
+        els.status.className = isError ? "status-err" : "status-ok";
+        els.status.textContent = text || "";
+      }
+
+      function renderNotes(list) {
+        if (!list || !list.length) { els.notes.innerHTML = ""; return; }
+        const items = list.map(n => "<li>" + escapeHtml(n) + "</li>").join("");
+        els.notes.innerHTML = '<div class="label" style="margin:0 0 4px">Notes</div><ul class="notes-list">' + items + "</ul>";
+      }
+
+      function escapeHtml(s) {
+        return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      }
+
+      function convert() {
+        const src = els.src.value;
+        state[state.mode] = src;
+        if (!src.trim()) {
+          els.out.textContent = "";
+          setStatus("Waiting for input — pick a sample above or paste your own.", false);
+          renderNotes([]);
+          return;
+        }
+        try {
+          let res;
+          if (state.mode === "run2compose") {
+            if (/^\s*services\s*:/m.test(src) && !/^\s*(?:\$\s*)?docker\s+(?:container\s+)?run\b/.test(src)) {
+              throw new Error("This looks like a Compose file — switch to “compose → docker run”.");
+            }
+            res = runToCompose(src);
+          } else {
+            if (/^\s*(?:\$\s*)?docker\s+(?:container\s+)?run\b/.test(src)) {
+              throw new Error("This looks like a docker run command — switch to “docker run → compose”.");
+            }
+            res = composeToRun(src);
+          }
+          els.out.textContent = res.output;
+          setStatus("Converted · " + res.info + " · " + res.output.replace(/\n$/, "").split("\n").length + " lines", false);
+          renderNotes(res.notes);
+        } catch (err) {
+          els.out.textContent = "";
+          setStatus(err && err.message ? err.message : "Conversion failed.", true);
+          renderNotes([]);
+        }
+      }
+
+      function renderPresets() {
+        const list = PRESETS[state.mode] || [];
+        els.presets.innerHTML = '<span class="hint" style="align-self:center;margin-right:2px">Samples:</span>' +
+          list.map((p, idx) => '<button class="chip" type="button" data-idx="' + idx + '">' + escapeHtml(p.label) + "</button>").join("");
+        els.presets.querySelectorAll("button[data-idx]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const preset = list[Number(btn.dataset.idx)];
+            if (!preset) return;
+            state[state.mode] = preset.value;
+            els.src.value = preset.value;
+            convert();
+          });
+        });
+      }
+
+      function setMode(mode) {
+        state.mode = mode;
+        document.querySelectorAll("#mode-row .chip").forEach(btn => {
+          const on = btn.dataset.mode === mode;
+          btn.classList.toggle("active", on);
+          btn.setAttribute("aria-selected", on ? "true" : "false");
+        });
+        const r2c = mode === "run2compose";
+        els.srcLabel.textContent = r2c ? "docker run command" : "docker-compose.yml";
+        els.outLabel.textContent = r2c ? "docker-compose.yml" : "docker run command";
+        els.src.value = state[mode];
+        renderPresets();
+        convert();
+      }
+
+      document.querySelectorAll("#mode-row .chip").forEach(btn => {
+        btn.addEventListener("click", () => setMode(btn.dataset.mode));
+      });
+
+      els.src.addEventListener("input", convert);
+      els.copy.addEventListener("click", () => {
+        const text = els.out.textContent;
+        if (text.trim()) window.DFCopy(text, els.copy);
+      });
+      els.clear.addEventListener("click", () => {
+        state[state.mode] = "";
+        els.src.value = "";
+        convert();
+        els.src.focus();
+      });
+      els.swap.addEventListener("click", () => {
+        const out = els.out.textContent;
+        if (!out.trim()) return;
+        const target = state.mode === "run2compose" ? "compose2run" : "run2compose";
+        state[target] = out;
+        setMode(target);
+      });
+
+      setMode("run2compose");
+    }
+
+    if (typeof document !== "undefined") init();
+  </script>
+</body>
+</html>

@@ -371,6 +371,20 @@
         "dev"
       ],
       "createdAt": "2026-11-29"
+    },
+    {
+      "slug": "url-query-utm-parser-builder",
+      "title": "URL Parser, Query String Editor & UTM Campaign Builder",
+      "description": "Break down complex URLs into editable query parameters, decode percent-encoding, and export clean links.",
+      "category": "Web",
+      "tags": [
+        "url",
+        "web",
+        "seo",
+        "api",
+        "dev"
+      ],
+      "createdAt": "2026-11-29"
     }
   ]
 }

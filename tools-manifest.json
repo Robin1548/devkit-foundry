@@ -332,6 +332,19 @@
         "infra"
       ],
       "createdAt": "2026-11-29"
+    },
+    {
+      "slug": "text-json-side-by-side-diff",
+      "title": "Side-by-Side Text, Code & JSON Diff Checker",
+      "description": "Compare two text snippets or normalized JSON objects line-by-line with added/removed highlights in your browser.",
+      "category": "Data",
+      "tags": [
+        "diff",
+        "json",
+        "dev",
+        "web"
+      ],
+      "createdAt": "2026-11-29"
     }
   ]
 }

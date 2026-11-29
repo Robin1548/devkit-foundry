@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Linux systemd Service &amp; Timer Unit Generator — DevKit Foundry</title>
+  <meta name="description" content="Generate hardened systemd .service and .timer unit files with User isolation, MemoryMax, NoNewPrivileges, and OnUnitActiveSec. Instant, offline, copy-ready output." />
+  <link rel="stylesheet" href="../assets/style.css" />
+  <script defer src="../assets/shared.js"></script>
+  <link rel="canonical" href="https://tools.robinapi.top/tools/systemd-service-timer-builder.html" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="DevKit Foundry" />
+  <meta property="og:title" content="Linux systemd Service &amp; Timer Unit Generator — DevKit Foundry" />
+  <meta property="og:description" content="Build hardened systemd service and timer units with sandboxing directives, resource limits, and OnCalendar or OnUnitActiveSec schedules." />
+  <meta property="og:url" content="https://tools.robinapi.top/tools/systemd-service-timer-builder.html" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="Linux systemd Service &amp; Timer Unit Generator — DevKit Foundry" />
+  <meta name="twitter:description" content="Generate hardened systemd .service and .timer units with User isolation, MemoryMax, NoNewPrivileges, and OnUnitActiveSec." />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "Linux systemd Service & Timer Unit Generator",
+    "url": "https://tools.robinapi.top/tools/systemd-service-timer-builder.html",
+    "description": "Generate hardened systemd .service and .timer unit files with User isolation, MemoryMax, NoNewPrivileges, and OnUnitActiveSec.",
+    "applicationCategory": "DeveloperApplication",
+    "operatingSystem": "Linux",
+    "browserRequirements": "Requires JavaScript",
+    "isAccessibleForFree": true,
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+    "featureList": "systemd service unit generator, systemd timer unit generator, sandboxing hardening directives, resource limits, OnCalendar and OnUnitActiveSec scheduling"
+  }
+  </script>
+</head>
+<body>
+<header id="site-header" class="topbar"></header>
+
+<main class="container">
+  <section class="hero">
+    <h1>Linux systemd Service &amp; Timer Unit Generator</h1>
+    <p>Describe a job once and get a hardened, copy-ready <code class="mono">.service</code> plus <code class="mono">.timer</code> pair with user isolation, memory limits, and a full sandbox profile. Everything runs in your browser.</p>
+  </section>
+
+  <section id="affiliate-slot" class="affiliate-slot" data-tags="linux,systemd,devops,security,infra"></section>
+
+  <section class="panel">
+    <div class="grid">
+      <div>
+        <label class="label" for="unitName">Unit name</label>
+        <input class="input" id="unitName" value="nightly-backup" spellcheck="false" autocomplete="off" />
+      </div>
+      <div>
+        <label class="label" for="desc">Description</label>
+        <input class="input" id="desc" value="Nightly database backup" autocomplete="off" />
+      </div>
+      <div>
+        <label class="label" for="execStart">ExecStart (absolute path)</label>
+        <input class="input mono" id="execStart" value="/usr/local/bin/backup.sh --full" spellcheck="false" autocomplete="off" />
+      </div>
+      <div>
+        <label class="label" for="workDir">WorkingDirectory</label>
+        <input class="input mono" id="workDir" value="/var/lib/backup" spellcheck="false" autocomplete="off" />
+      </div>
+      <div>
+        <label class="label" for="user">User</label>
+        <input class="input mono" id="user" value="backup" spellcheck="false" autocomplete="off" />
+      </div>
+      <div>
+        <label class="label" for="group">Group (optional)</label>
+        <input class="input mono" id="group" value="backup" spellcheck="false" autocomplete="off" />
+      </div>
+      <div>
+        <label class="label" for="memory">MemoryMax</label>
+        <input class="input mono" id="memory" value="512M" spellcheck="false" autocomplete="off" />
+      </div>
+      <div>
+        <label class="label" for="cpuQuota">CPUQuota (optional)</label>
+        <input class="input mono" id="cpuQuota" value="50%" spellcheck="false" autocomplete="off" />
+      </div>
+      <div>
+        <label class="label" for="restart">Restart policy</label>
+        <select class="input" id="restart">
+          <option value="no" selected>no (one-shot job)</option>
+          <option value="on-failure">on-failure (daemon)</option>
+          <option value="always">always (daemon)</option>
+        </select>
+      </div>
+      <div>
+        <label class="label" for="env">Environment (space separated KEY=VALUE)</label>
+        <input class="input mono" id="env" value="BACKUP_RETAIN_DAYS=7 LOG_LEVEL=info" spellcheck="false" autocomplete="off" />
+      </div>
+      <div>
+        <label class="label" for="timerMode">Timer mode</label>
+        <select class="input" id="timerMode">
+          <option value="active" selected>Interval — OnUnitActiveSec</option>
+          <option value="calendar">Wall clock — OnCalendar</option>
+        </select>
+      </div>
+      <div>
+        <label class="label" for="onActive">OnUnitActiveSec</label>
+        <input class="input mono" id="onActive" value="1h" spellcheck="false" autocomplete="off" />
+      </div>
+      <div>
+        <label class="label" for="onCalendar">OnCalendar</label>
+        <input class="input mono" id="onCalendar" value="*-*-* 03:00:00" spellcheck="false" autocomplete="off" />
+      </div>
+      <div>
+        <label class="label" for="randomDelay">RandomizedDelaySec</label>
+        <input class="input mono" id="randomDelay" value="5m" spellcheck="false" autocomplete="off" />
+      </div>
+      <div>
+        <label class="label" for="protectSystem">ProtectSystem</label>
+        <select class="input" id="protectSystem">
+          <option value="strict" selected>strict</option>
+          <option value="full">full</option>
+          <option value="yes">yes</option>
+          <option value="">off</option>
+        </select>
+      </div>
+      <div>
+        <label class="label" for="readWritePaths">ReadWritePaths (space separated)</label>
+        <input class="input mono" id="readWritePaths" value="/var/lib/backup /var/log/backup" spellcheck="false" autocomplete="off" />
+      </div>
+    </div>
+    <div class="chip-row" style="margin-top:16px">
+      <label class="chip"><input type="checkbox" id="persistent" checked style="margin-right:6px" />Persistent=true</label>
+      <label class="chip"><input type="checkbox" id="privateTmp" checked style="margin-right:6px" />PrivateTmp</label>
+      <label class="chip"><input type="checkbox" id="protectHome" checked style="margin-right:6px" />ProtectHome</label>
+      <label class="chip"><input type="checkbox" id="restrictAF" checked style="margin-right:6px" />RestrictAddressFamilies</label>
+      <label class="chip"><input type="checkbox" id="privateDevices" checked style="margin-right:6px" />PrivateDevices</label>
+      <label class="chip"><input type="checkbox" id="kernelHardening" checked style="margin-right:6px" />Kernel &amp; namespace hardening</label>
+    </div>
+    <p id="status" class="mono" aria-live="polite" style="margin:14px 0 0;font-size:13px"></p>
+  </section>
+
+  <div class="split">
+    <section class="panel" style="margin-bottom:0">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
+        <strong class="mono" id="svcTitle">/etc/systemd/system/nightly-backup.service</strong>
+        <button class="btn" data-copy="service">Copy</button>
+      </div>
+      <pre class="mono" id="svcOut" style="margin:12px 0 0;padding:14px;background:var(--surface-2);border:1px solid var(--border);border-radius:10px;overflow:auto;max-height:520px;font-size:12.5px;line-height:1.6"></pre>
+    </section>
+    <section class="panel" style="margin-bottom:0">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
+        <strong class="mono" id="tmrTitle">/etc/systemd/system/nightly-backup.timer</strong>
+        <button class="btn" data-copy="timer">Copy</button>
+      </div>
+      <pre class="mono" id="tmrOut" style="margin:12px 0 0;padding:14px;background:var(--surface-2);border:1px solid var(--border);border-radius:10px;overflow:auto;max-height:520px;font-size:12.5px;line-height:1.6"></pre>
+    </section>
+  </div>
+
+  <section class="panel" style="margin-top:18px">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
+      <strong>Install &amp; enable</strong>
+      <button class="btn btn-primary" data-copy="install">Copy install script</button>
+    </div>
+    <pre class="mono" id="installOut" style="margin:12px 0 0;padding:14px;background:var(--surface-2);border:1px solid var(--border);border-radius:10px;overflow:auto;font-size:12.5px;line-height:1.6"></pre>
+  </section>
+
+  <section class="faq">
+    <details open>
+      <summary>Why use a systemd timer instead of cron?</summary>
+      <p>Timers log to the journal (<code class="mono">journalctl -u myjob.service</code>), survive reboots with <code class="mono">Persistent=true</code>, support randomized delays to avoid thundering herds, and can enforce resource and sandbox limits because the work runs inside a real service unit. <code class="mono">OnUnitActiveSec=1h</code> schedules relative to the last run, while <code class="mono">OnCalendar=*-*-* 03:00:00</code> fires at a wall-clock time.</p>
+    </details>
+    <details>
+      <summary>What do User, NoNewPrivileges, and MemoryMax actually protect?</summary>
+      <p><code class="mono">User=</code> drops the process from root to an unprivileged account, so a compromised job cannot rewrite system binaries. <code class="mono">NoNewPrivileges=yes</code> blocks setuid/setgid escalation. <code class="mono">MemoryMax=</code> caps the cgroup memory footprint and makes the kernel OOM-kill the job instead of the host. Add <code class="mono">ProtectSystem=strict</code> plus explicit <code class="mono">ReadWritePaths=</code> to get a read-only filesystem everywhere the job does not need to write.</p>
+    </details>
+  </section>
+</main>
+
+<footer id="site-footer"></footer>
+
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const clean = (v) => String(v || "").replace(/[\r\n\t]+/g, " ").trim();
+  const OUTPUT = { service: "", timer: "", install: "" };
+
+  function escEnv(v) {
+    return clean(v).replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+  }
+
+  function parseEnv(raw) {
+    return clean(raw).split(/\s+/).filter((t) => t.indexOf("=") > 0);
+  }
+
+  function parseList(raw) {
+    return clean(raw).split(/\s+/).filter(Boolean);
+  }
+
+  function unitBase(raw) {
+    return clean(raw).replace(/\.(service|timer)$/, "") || "myjob";
+  }
+
+  function build() {
+    const base = unitBase($("unitName").value);
+    const desc = clean($("desc").value) || base + " job";
+    const exec = clean($("execStart").value);
+    const workDir = clean($("workDir").value);
+    const user = clean($("user").value);
+    const group = clean($("group").value);
+    const memory = clean($("memory").value);
+    const cpu = clean($("cpuQuota").value);
+    const restart = $("restart").value;
+    const envs = parseEnv($("env").value);
+    const mode = $("timerMode").value;
+    const onActive = clean($("onActive").value) || "1h";
+    const onCalendar = clean($("onCalendar").value) || "daily";
+    const randomDelay = clean($("randomDelay").value);
+    const protectSystem = $("protectSystem").value;
+    const rwPaths = parseList($("readWritePaths").value);
+
+    const warnings = [];
+    if (/[\s/]/.test(base)) warnings.push("Unit name must not contain spaces or slashes.");
+    if (!exec) warnings.push("ExecStart is empty — the service will not start.");
+    else if (!/^[-@+!]{0,2}\//.test(exec)) warnings.push("ExecStart should be an absolute path (prefix -/ +/ @ or ! if needed).");
+    if (memory && !/^(\d+(\.\d+)?[KMGTPE]?|infinity)$/i.test(memory)) warnings.push("MemoryMax must look like 512M, 2G, or infinity.");
+    if (cpu && !/^\d+(\.\d+)?%$/.test(cpu)) warnings.push("CPUQuota must be a percentage such as 50%.");
+    if (workDir && workDir.charAt(0) !== "/") warnings.push("WorkingDirectory should be absolute.");
+    rwPaths.forEach((p) => { if (p.charAt(0) !== "/") warnings.push('ReadWritePaths entry "' + p + '" is not absolute.'); });
+    if (mode === "calendar" && !/\d/.test(onCalendar)) warnings.push("OnCalendar looks malformed — try *-*-* 03:00:00.");
+    if (mode === "calendar" && !$("persistent").checked) warnings.push("Without Persistent=true a missed wall-clock run is dropped after downtime.");
+    if (restart !== "no" && mode === "active") warnings.push("Interval mode with Restart=" + restart + ": daemons usually belong under a socket or .target instead.");
+    if (!user) warnings.push("No User= set — the job will run as root.");
+
+    const svc = ["[Unit]", "Description=" + desc, "After=network-online.target", "Wants=network-online.target", "", "[Service]"];
+    svc.push(restart === "no" ? "Type=oneshot" : "Type=simple");
+    if (user) svc.push("User=" + user);
+    if (group) svc.push("Group=" + group);
+    if (workDir) svc.push("WorkingDirectory=" + workDir);
+    envs.forEach((kv) => {
+      const i = kv.indexOf("=");
+      svc.push('Environment="' + escEnv(kv.slice(0, i)) + "=" + escEnv(kv.slice(i + 1)) + '"');
+    });
+    svc.push("ExecStart=" + exec);
+    if (memory) svc.push("MemoryMax=" + memory);
+    if (cpu) svc.push("CPUQuota=" + cpu);
+    if (restart !== "no") {
+      svc.push("Restart=" + restart, "RestartSec=30s");
+    }
+    svc.push(
+      "NoNewPrivileges=yes",
+      "UMask=0077",
+      "CapabilityBoundingSet=",
+      "AmbientCapabilities="
+    );
+    if ($("privateTmp").checked) svc.push("PrivateTmp=yes");
+    if ($("protectHome").checked) svc.push("ProtectHome=yes");
+    if (protectSystem) svc.push("ProtectSystem=" + protectSystem);
+    if (rwPaths.length) svc.push("ReadWritePaths=" + rwPaths.join(" "));
+    if ($("privateDevices").checked) svc.push("PrivateDevices=yes");
+    if ($("restrictAF").checked) svc.push("RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6");
+    if ($("kernelHardening").checked) {
+      svc.push(
+        "ProtectKernelTunables=yes",
+        "ProtectKernelModules=yes",
+        "ProtectControlGroups=yes",
+        "ProtectClock=yes",
+        "ProtectHostname=yes",
+        "RestrictNamespaces=yes",
+        "RestrictSUIDSGID=yes",
+        "LockPersonality=yes",
+        "RemoveIPC=yes",
+        "SystemCallArchitectures=native"
+      );
+    }
+    svc.push("", "[Install]", "WantedBy=multi-user.target");
+
+    const tmr = ["[Unit]", "Description=Timer for " + desc, "", "[Timer]"];
+    if (mode === "calendar") {
+      tmr.push("OnCalendar=" + onCalendar);
+      if ($("persistent").checked) tmr.push("Persistent=true");
+    } else {
+      tmr.push("OnBootSec=2min", "OnUnitActiveSec=" + onActive);
+    }
+    if (randomDelay) tmr.push("RandomizedDelaySec=" + randomDelay);
+    tmr.push("AccuracySec=1min", "Unit=" + base + ".service", "", "[Install]", "WantedBy=timers.target");
+
+    const install = [
+      "# 1. create the isolated account (skip if it already exists)",
+      user && user !== "root" ? "sudo useradd --system --no-create-home --shell /usr/sbin/nologin " + user : "# running as root — consider creating a dedicated User=",
+      "",
+      "# 2. write both unit files",
+      "sudo tee /etc/systemd/system/" + base + ".service >/dev/null <<'EOF'",
+      svc.join("\n"),
+      "EOF",
+      "sudo tee /etc/systemd/system/" + base + ".timer >/dev/null <<'EOF'",
+      tmr.join("\n"),
+      "EOF",
+      "",
+      "# 3. validate, enable, and inspect",
+      "sudo systemd-analyze verify /etc/systemd/system/" + base + ".service",
+      "sudo systemctl daemon-reload",
+      "sudo systemctl enable --now " + base + ".timer",
+      "systemctl list-timers " + base + ".timer",
+      "journalctl -u " + base + ".service -n 50 --no-pager"
+    ].join("\n");
+
+    OUTPUT.service = svc.join("\n") + "\n";
+    OUTPUT.timer = tmr.join("\n") + "\n";
+    OUTPUT.install = install + "\n";
+
+    $("svcOut").textContent = OUTPUT.service;
+    $("tmrOut").textContent = OUTPUT.timer;
+    $("installOut").textContent = OUTPUT.install;
+    $("svcTitle").textContent = "/etc/systemd/system/" + base + ".service";
+    $("tmrTitle").textContent = "/etc/systemd/system/" + base + ".timer";
+
+    const st = $("status");
+    st.textContent = warnings.length ? "⚠ " + warnings.length + " check(s): " + warnings.join(" • ") : "✓ Units look valid — ready to install.";
+    st.className = "mono " + (warnings.length ? "status-err" : "status-ok");
+  }
+
+  const ids = ["unitName", "desc", "execStart", "workDir", "user", "group", "memory", "cpuQuota", "restart", "env", "timerMode", "onActive", "onCalendar", "randomDelay", "protectSystem", "readWritePaths", "persistent", "privateTmp", "protectHome", "restrictAF", "privateDevices", "kernelHardening"];
+  ids.forEach((id) => {
+    const el = $(id);
+    if (el) {
+      el.addEventListener("input", build);
+      el.addEventListener("change", build);
+    }
+  });
+
+  function syncMode() {
+    const cal = $("timerMode").value === "calendar";
+    $("onActive").disabled = cal;
+    $("onCalendar").disabled = !cal;
+    $("persistent").disabled = !cal;
+    build();
+  }
+  $("timerMode").addEventListener("change", syncMode);
+  syncMode();
+
+  document.querySelectorAll("[data-copy]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const text = OUTPUT[btn.getAttribute("data-copy")] || "";
+      if (window.DFCopy) window.DFCopy(text, btn);
+      else if (navigator.clipboard) navigator.clipboard.writeText(text);
+    });
+  });
+
+  build();
+})();
+</script>
+</body>
+</html>

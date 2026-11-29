@@ -23,3 +23,4 @@
 - [LLM Token & Multi-Model API Cost Calculator](https://tools.robinapi.top/tools/llm-api-cost-comparator.html) (AI): Estimate monthly token bills across DeepSeek, Claude, GPT, and Gemini models with prompt caching and batch discount sliders.
 - [JSON Sample to TypeScript Interface & Zod Schema Generator](https://tools.robinapi.top/tools/json-schema-to-typescript-zod.html) (Data): Paste any JSON payload and generate strict TypeScript interfaces, Zod validation schemas, and JSON Schema offline.
 - [YAML ↔ JSON ↔ .env Bidirectional Converter](https://tools.robinapi.top/tools/yaml-json-toml-converter.html) (DevOps): Convert Kubernetes YAML, JSON configs, and dotenv files with syntax validation and zero server uploads.
+- [Linux systemd Service & Timer Unit Generator](https://tools.robinapi.top/tools/systemd-service-timer-builder.html) (DevOps): Generate hardened systemd .service and .timer unit files with User isolation, MemoryMax, NoNewPrivileges, and OnUnitActiveSec.

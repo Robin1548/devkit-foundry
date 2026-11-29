@@ -263,6 +263,20 @@
         "dev"
       ],
       "createdAt": "2026-11-29"
+    },
+    {
+      "slug": "systemd-service-timer-builder",
+      "title": "Linux systemd Service & Timer Unit Generator",
+      "description": "Generate hardened systemd .service and .timer unit files with User isolation, MemoryMax, NoNewPrivileges, and OnUnitActiveSec.",
+      "category": "DevOps",
+      "tags": [
+        "linux",
+        "systemd",
+        "devops",
+        "security",
+        "infra"
+      ],
+      "createdAt": "2026-11-29"
     }
   ]
 }

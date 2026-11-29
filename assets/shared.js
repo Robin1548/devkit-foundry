@@ -68,8 +68,15 @@
       footer.innerHTML = `
         <div class="container footer">
           <span>© ${new Date().getFullYear()} ${cfg.siteName} · 100% client-side, zero data leaves your browser.</span>
-          <a href="${depth}/sitemap.xml">Sitemap</a>
+          <span style="display:inline-flex;gap:14px;align-items:center">
+            <button id="tip-usdc" class="chip" type="button" style="min-height:26px;font-size:11.5px" title="Copy Base / Arbitrum / Ethereum USDC tip address">Tip USDC (Base/ETH)</button>
+            <a href="${depth}/sitemap.xml">Sitemap</a>
+          </span>
         </div>`;
+      const tipBtn = document.getElementById("tip-usdc");
+      if (tipBtn) {
+        tipBtn.addEventListener("click", () => window.DFCopy("0xb27a297fe9000d9bee6cf1a93aa1fd690a07912f", tipBtn));
+      }
     }
 
     if (cfg.adsensePublisherId) {

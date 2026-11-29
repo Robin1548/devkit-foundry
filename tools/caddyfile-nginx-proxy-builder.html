@@ -1,0 +1,422 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Caddyfile &amp; Nginx Reverse Proxy Config Generator — DevKit Foundry</title>
+  <meta name="description" content="Build production HTTPS reverse proxy blocks with WebSocket support, security headers, and rate limiting in seconds." />
+  <link rel="stylesheet" href="../assets/style.css" />
+  <script defer src="../assets/shared.js"></script>
+  <link rel="canonical" href="https://tools.robinapi.top/tools/caddyfile-nginx-proxy-builder.html" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="DevKit Foundry" />
+  <meta property="og:title" content="Caddyfile &amp; Nginx Reverse Proxy Config Generator — DevKit Foundry" />
+  <meta property="og:description" content="Generate hardened HTTPS reverse proxy configs for Caddy and Nginx with WebSockets, security headers, compression, and per-IP rate limiting." />
+  <meta property="og:url" content="https://tools.robinapi.top/tools/caddyfile-nginx-proxy-builder.html" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="Caddyfile &amp; Nginx Reverse Proxy Config Generator — DevKit Foundry" />
+  <meta name="twitter:description" content="Generate hardened HTTPS reverse proxy configs for Caddy and Nginx with WebSockets, security headers, and rate limiting." />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "Caddyfile & Nginx Reverse Proxy Config Generator",
+    "url": "https://tools.robinapi.top/tools/caddyfile-nginx-proxy-builder.html",
+    "description": "Build production HTTPS reverse proxy blocks with WebSocket support, security headers, and rate limiting in seconds.",
+    "applicationCategory": "DeveloperApplication",
+    "operatingSystem": "Any",
+    "browserRequirements": "Requires JavaScript",
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+    "featureList": [
+      "Caddyfile and Nginx server block generation",
+      "WebSocket upgrade proxying",
+      "Security headers and HSTS",
+      "Per-IP rate limiting",
+      "gzip / zstd compression"
+    ]
+  }
+  </script>
+</head>
+<body>
+  <header id="site-header" class="topbar"></header>
+  <main class="container">
+    <section class="hero">
+      <span class="badge">DevOps · Infra</span>
+      <h1>Caddyfile &amp; Nginx Reverse Proxy Generator</h1>
+      <p>Describe your service once and get a hardened, copy-paste-ready HTTPS reverse proxy config for Caddy or Nginx — with WebSockets, security headers, compression, and rate limiting.</p>
+    </section>
+
+    <section class="panel">
+      <div class="grid">
+        <div>
+          <label class="label" for="domain">Public domain</label>
+          <input id="domain" class="input mono" value="app.example.com" spellcheck="false" autocomplete="off" />
+        </div>
+        <div>
+          <label class="label" for="upstream">Upstream (host:port)</label>
+          <input id="upstream" class="input mono" value="127.0.0.1:3000" spellcheck="false" autocomplete="off" />
+        </div>
+        <div>
+          <label class="label" for="rpm">Rate limit (requests / min / IP)</label>
+          <input id="rpm" class="input mono" type="number" min="1" max="100000" step="1" value="120" />
+        </div>
+        <div>
+          <label class="label" for="body-size">Max request body</label>
+          <select id="body-size">
+            <option value="1">1 MB</option>
+            <option value="10" selected>10 MB</option>
+            <option value="50">50 MB</option>
+            <option value="100">100 MB</option>
+            <option value="512">512 MB</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="chip-row" style="margin-top:16px" id="features">
+        <button class="chip active" type="button" data-key="ws" aria-pressed="true">WebSockets</button>
+        <button class="chip active" type="button" data-key="headers" aria-pressed="true">Security headers</button>
+        <button class="chip active" type="button" data-key="ratelimit" aria-pressed="true">Rate limiting</button>
+        <button class="chip active" type="button" data-key="gzip" aria-pressed="true">Compression</button>
+      </div>
+
+      <div id="status" style="margin-top:16px;font-size:14px" aria-live="polite"></div>
+      <div id="stats" class="stat-grid" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr));margin-top:8px"></div>
+
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:22px">
+        <div class="chip-row" role="tablist" aria-label="Config format">
+          <button id="tab-caddy" class="chip active" type="button" data-tab="caddy" role="tab" aria-selected="true">Caddyfile</button>
+          <button id="tab-nginx" class="chip" type="button" data-tab="nginx" role="tab" aria-selected="false">Nginx</button>
+        </div>
+        <button id="copy-btn" class="btn btn-primary" type="button" style="margin-left:auto">Copy Caddyfile</button>
+      </div>
+
+      <pre id="output" class="mono" aria-live="polite" style="margin-top:12px;padding:16px;border:1px solid var(--border);border-radius:12px;background:var(--surface-2);color:var(--text);font-size:12.5px;line-height:1.6;overflow:auto;max-height:540px;tab-size:2"></pre>
+      <p style="margin:12px 0 0;font-size:12.5px;color:var(--text-2)">Runs entirely in your browser. Nothing is uploaded or stored.</p>
+    </section>
+
+    <section id="affiliate-slot" class="affiliate-slot" data-tags="caddy,nginx,devops,infra,security"></section>
+
+    <section class="faq">
+      <details open>
+        <summary>Do the generated configs actually proxy WebSocket traffic?</summary>
+        <p>Yes. Caddy matches the <code>Upgrade</code> header in a named matcher and proxies those requests with a 1-hour read/write timeout, while Nginx maps <code>$http_upgrade</code> to <code>$connection_upgrade</code> and sets <code>Connection</code>/<code>Upgrade</code> headers with buffering disabled. Turn the WebSockets chip off to emit a plain HTTP proxy block.</p>
+      </details>
+      <details>
+        <summary>Is rate limiting available without extra modules?</summary>
+        <p>Nginx ships <code>limit_req_zone</code> and <code>limit_req</code> in the core, so the Nginx output works out of the box (the burst value is derived from your requests-per-minute figure). Caddy's <code>rate_limit</code> directive requires the <code>github.com/mholt/caddy-ratelimit</code> plugin, so build Caddy with xcaddy before loading that config.</p>
+      </details>
+    </section>
+  </main>
+  <footer id="site-footer"></footer>
+
+  <script>
+  (function () {
+    "use strict";
+
+    var domainEl = document.getElementById("domain");
+    var upstreamEl = document.getElementById("upstream");
+    var rpmEl = document.getElementById("rpm");
+    var bodyEl = document.getElementById("body-size");
+    var statusEl = document.getElementById("status");
+    var statsEl = document.getElementById("stats");
+    var outEl = document.getElementById("output");
+    var copyBtn = document.getElementById("copy-btn");
+    var featuresEl = document.getElementById("features");
+    var tabsEl = document.querySelectorAll("[data-tab]");
+
+    var features = { ws: true, headers: true, ratelimit: true, gzip: true };
+    var tab = "caddy";
+    var current = "";
+
+    var DOMAIN_RE = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$/i;
+
+    function parseUpstream(raw) {
+      var s = String(raw || "").trim();
+      if (!s) return null;
+      var scheme = "http";
+      var m = s.match(/^(https?):\/\//i);
+      if (m) { scheme = m[1].toLowerCase(); s = s.slice(m[0].length); }
+      s = s.replace(/\/+$/, "");
+      if (!s) return null;
+      var host, port = scheme === "https" ? "443" : "80";
+      if (s.charAt(0) === "[") {
+        var close = s.indexOf("]");
+        if (close < 0) return null;
+        host = s.slice(0, close + 1);
+        var rest = s.slice(close + 1);
+        if (rest) {
+          if (!/^:\d{1,5}$/.test(rest)) return null;
+          port = rest.slice(1);
+        }
+        if (!/^\[[0-9a-f:.]+\]$/i.test(host)) return null;
+      } else {
+        var idx = s.lastIndexOf(":");
+        if (idx > 0 && /^\d{1,5}$/.test(s.slice(idx + 1))) {
+          host = s.slice(0, idx);
+          port = s.slice(idx + 1);
+        } else {
+          host = s;
+        }
+        if (!/^[a-z0-9._-]+$/i.test(host)) return null;
+      }
+      var p = Number(port);
+      if (!Number.isInteger(p) || p < 1 || p > 65535) return null;
+      return { scheme: scheme, host: host, port: String(p) };
+    }
+
+    function safeName(domain) {
+      return domain.replace(/[^a-z0-9]+/gi, "_").replace(/^_+|_+$/g, "").toLowerCase() || "app";
+    }
+
+    function caddyConfig(d, u, f, mb, rpm) {
+      var target = u.scheme + "://" + u.host + ":" + u.port;
+      var L = [];
+      L.push("# Caddyfile — " + d);
+      L.push("# Validate: caddy validate --config Caddyfile");
+      L.push("# Reload:   caddy reload --config Caddyfile");
+      L.push("");
+      L.push("{");
+      L.push("\temail admin@" + d);
+      L.push("\tadmin off");
+      if (f.ratelimit) {
+        L.push("");
+        L.push("\t# Rate limiting needs github.com/mholt/caddy-ratelimit (build with xcaddy).");
+        L.push("\trate_limit {");
+        L.push("\t\tzone per_ip {");
+        L.push("\t\t\tkey {remote_host}");
+        L.push("\t\t\tevents " + rpm);
+        L.push("\t\t\twindow 1m");
+        L.push("\t\t}");
+        L.push("\t}");
+      }
+      L.push("}");
+      L.push("");
+      L.push(d + " {");
+      if (f.gzip) {
+        L.push("\tencode zstd gzip");
+        L.push("");
+      }
+      if (f.headers) {
+        L.push("\theader {");
+        L.push("\t\tStrict-Transport-Security \"max-age=31536000; includeSubDomains; preload\"");
+        L.push("\t\tX-Content-Type-Options \"nosniff\"");
+        L.push("\t\tX-Frame-Options \"SAMEORIGIN\"");
+        L.push("\t\tReferrer-Policy \"strict-origin-when-cross-origin\"");
+        L.push("\t\tPermissions-Policy \"geolocation=(), microphone=(), camera=()\"");
+        L.push("\t\t-Server");
+        L.push("\t}");
+        L.push("");
+      }
+      if (f.ws) {
+        L.push("\t@websocket {");
+        L.push("\t\theader Connection *Upgrade*");
+        L.push("\t\theader Upgrade websocket");
+        L.push("\t}");
+        L.push("\treverse_proxy @websocket " + target + " {");
+        L.push("\t\ttransport http {");
+        L.push("\t\t\tread_timeout 1h");
+        L.push("\t\t\twrite_timeout 1h");
+        L.push("\t\t}");
+        L.push("\t}");
+        L.push("");
+      }
+      L.push("\treverse_proxy " + target + " {");
+      L.push("\t\theader_up X-Real-IP {remote_host}");
+      L.push("\t\theader_up X-Forwarded-Proto {scheme}");
+      L.push("\t\theader_up X-Forwarded-Host {host}");
+      L.push("\t}");
+      L.push("");
+      L.push("\trequest_body {");
+      L.push("\t\tmax_size " + mb + "MB");
+      L.push("\t}");
+      if (f.ratelimit) {
+        L.push("");
+        L.push("\trate_limit per_ip");
+      }
+      L.push("");
+      L.push("\tlog {");
+      L.push("\t\toutput stdout");
+      L.push("\t\tformat console");
+      L.push("\t}");
+      L.push("}");
+      return L.join("\n");
+    }
+
+    function nginxConfig(d, u, f, mb, rpm) {
+      var name = safeName(d) + "_upstream";
+      var burst = Math.max(5, Math.ceil(rpm / 6));
+      var L = [];
+      L.push("# /etc/nginx/conf.d/" + d + ".conf");
+      L.push("# Test: sudo nginx -t && sudo systemctl reload nginx");
+      L.push("# Note: \"http2 on;\" needs nginx 1.25.1+ (older: listen 443 ssl http2;)");
+      L.push("");
+      if (f.ratelimit) {
+        L.push("limit_req_zone $binary_remote_addr zone=per_ip:10m rate=" + rpm + "r/m;");
+        L.push("");
+      }
+      if (f.ws) {
+        L.push("map $http_upgrade $connection_upgrade {");
+        L.push("\tdefault upgrade;");
+        L.push("\t''      \"\";   # empty value keeps upstream keepalive alive");
+        L.push("}");
+        L.push("");
+      }
+      L.push("upstream " + name + " {");
+      L.push("\tserver " + u.host + ":" + u.port + ";");
+      L.push("\tkeepalive 32;");
+      L.push("}");
+      L.push("");
+      L.push("server {");
+      L.push("\tlisten 80;");
+      L.push("\tlisten [::]:80;");
+      L.push("\tserver_name " + d + ";");
+      L.push("");
+      L.push("\tlocation /.well-known/acme-challenge/ { root /var/www/certbot; }");
+      L.push("\tlocation / { return 301 https://$host$request_uri; }");
+      L.push("}");
+      L.push("");
+      L.push("server {");
+      L.push("\tlisten 443 ssl;");
+      L.push("\tlisten [::]:443 ssl;");
+      L.push("\thttp2 on;");
+      L.push("\tserver_name " + d + ";");
+      L.push("");
+      L.push("\tssl_certificate     /etc/letsencrypt/live/" + d + "/fullchain.pem;");
+      L.push("\tssl_certificate_key /etc/letsencrypt/live/" + d + "/privkey.pem;");
+      L.push("\tssl_protocols       TLSv1.2 TLSv1.3;");
+      L.push("\tssl_session_cache   shared:SSL:10m;");
+      L.push("\tssl_session_timeout 1d;");
+      L.push("");
+      L.push("\tclient_max_body_size " + mb + "m;");
+      if (f.headers) {
+        L.push("");
+        L.push("\tadd_header Strict-Transport-Security \"max-age=31536000; includeSubDomains; preload\" always;");
+        L.push("\tadd_header X-Content-Type-Options \"nosniff\" always;");
+        L.push("\tadd_header X-Frame-Options \"SAMEORIGIN\" always;");
+        L.push("\tadd_header Referrer-Policy \"strict-origin-when-cross-origin\" always;");
+        L.push("\tadd_header Permissions-Policy \"geolocation=(), microphone=(), camera=()\" always;");
+        L.push("\tserver_tokens off;");
+      }
+      if (f.gzip) {
+        L.push("");
+        L.push("\tgzip on;");
+        L.push("\tgzip_comp_level 5;");
+        L.push("\tgzip_min_length 256;");
+        L.push("\tgzip_types text/plain text/css text/xml application/json application/javascript application/xml image/svg+xml;");
+      }
+      L.push("");
+      L.push("\tlocation / {");
+      if (f.ratelimit) L.push("\t\tlimit_req zone=per_ip burst=" + burst + " nodelay;");
+      L.push("\t\tproxy_pass " + u.scheme + "://" + name + ";");
+      if (u.scheme === "https") L.push("\t\tproxy_ssl_server_name on;");
+      L.push("\t\tproxy_http_version 1.1;");
+      L.push("\t\tproxy_set_header Host $host;");
+      L.push("\t\tproxy_set_header X-Real-IP $remote_addr;");
+      L.push("\t\tproxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;");
+      L.push("\t\tproxy_set_header X-Forwarded-Proto $scheme;");
+      if (f.ws) {
+        L.push("\t\tproxy_set_header Upgrade $http_upgrade;");
+        L.push("\t\tproxy_set_header Connection $connection_upgrade;");
+        L.push("\t\tproxy_read_timeout 3600s;");
+        L.push("\t\tproxy_send_timeout 3600s;");
+        L.push("\t\tproxy_buffering off;");
+      } else {
+        L.push("\t\tproxy_read_timeout 60s;");
+      }
+      L.push("\t}");
+      L.push("}");
+      return L.join("\n");
+    }
+
+    function stat(label, value) {
+      return '<div class="stat"><span class="stat-label">' + label + '</span><span class="stat-value" style="font-size:15px">' + value + '</span></div>';
+    }
+
+    function esc(s) {
+      return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+
+    function render() {
+      var domain = domainEl.value.trim().replace(/\.$/, "");
+      var rawUpstream = upstreamEl.value.trim();
+      var rpm = Math.round(Number(rpmEl.value));
+      var mb = Number(bodyEl.value);
+
+      if (!domain || !DOMAIN_RE.test(domain) || domain.length > 253) {
+        current = "";
+        outEl.textContent = "";
+        statsEl.innerHTML = "";
+        statusEl.innerHTML = '<span class="status-err">Enter a valid hostname such as app.example.com (no scheme, path, or port).</span>';
+        copyBtn.disabled = true;
+        copyBtn.style.opacity = "0.55";
+        return;
+      }
+      var u = parseUpstream(rawUpstream);
+      if (!u) {
+        current = "";
+        outEl.textContent = "";
+        statsEl.innerHTML = "";
+        statusEl.innerHTML = '<span class="status-err">Invalid upstream. Use host:port, e.g. 127.0.0.1:3000, api:8080, [::1]:9000, or https://backend:8443.</span>';
+        copyBtn.disabled = true;
+        copyBtn.style.opacity = "0.55";
+        return;
+      }
+      if (!Number.isInteger(rpm) || rpm < 1 || rpm > 100000) rpm = 120;
+
+      current = tab === "caddy"
+        ? caddyConfig(domain, u, features, mb, rpm)
+        : nginxConfig(domain, u, features, mb, rpm);
+
+      outEl.textContent = current;
+      copyBtn.disabled = false;
+      copyBtn.style.opacity = "";
+      copyBtn.textContent = tab === "caddy" ? "Copy Caddyfile" : "Copy Nginx";
+
+      statusEl.innerHTML = '<span class="status-ok">Ready · ' + esc(domain) + ' → ' + esc(u.scheme) + '://' + esc(u.host) + ':' + esc(u.port) + ' · ' + current.split("\n").length + ' lines</span>';
+
+      statsEl.innerHTML = [
+        stat("TLS", tab === "caddy" ? "Automatic (ACME)" : "Let's Encrypt paths"),
+        stat("Upstream", esc(u.scheme) + "://" + esc(u.host) + ":" + esc(u.port)),
+        stat("WebSockets", features.ws ? "On · 1h timeout" : "Off"),
+        stat("Rate limit", features.ratelimit ? rpm + " req/min/IP" : "Off"),
+        stat("Headers", features.headers ? "HSTS + 4" : "Off"),
+        stat("Body limit", mb + " MB")
+      ].join("");
+    }
+
+    featuresEl.addEventListener("click", function (e) {
+      var btn = e.target.closest("button[data-key]");
+      if (!btn) return;
+      var key = btn.dataset.key;
+      features[key] = !features[key];
+      btn.classList.toggle("active", features[key]);
+      btn.setAttribute("aria-pressed", String(features[key]));
+      render();
+    });
+
+    tabsEl.forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        tab = btn.dataset.tab;
+        tabsEl.forEach(function (b) {
+          var on = b === btn;
+          b.classList.toggle("active", on);
+          b.setAttribute("aria-selected", String(on));
+        });
+        render();
+      });
+    });
+
+    copyBtn.addEventListener("click", function (e) {
+      if (current) window.DFCopy(current, e.currentTarget);
+    });
+
+    [domainEl, upstreamEl, rpmEl].forEach(function (el) {
+      el.addEventListener("input", render);
+    });
+    bodyEl.addEventListener("change", render);
+
+    render();
+  })();
+  </script>
+</body>
+</html>

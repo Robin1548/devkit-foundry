@@ -277,6 +277,20 @@
         "infra"
       ],
       "createdAt": "2026-11-29"
+    },
+    {
+      "slug": "caddyfile-nginx-proxy-builder",
+      "title": "Caddyfile & Nginx Reverse Proxy Config Generator",
+      "description": "Build production HTTPS reverse proxy blocks with WebSocket support, security headers, and rate limiting in seconds.",
+      "category": "DevOps",
+      "tags": [
+        "caddy",
+        "nginx",
+        "devops",
+        "infra",
+        "security"
+      ],
+      "createdAt": "2026-11-29"
     }
   ]
 }

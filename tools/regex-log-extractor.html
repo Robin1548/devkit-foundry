@@ -1,0 +1,440 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Server Log Pattern Extractor &amp; JSONL Filter — DevKit Foundry</title>
+  <meta name="description" content="Paste Nginx, systemd, or JSONL logs, extract matching fields with regex capture groups, filter rows, and export clean CSV, JSON, or JSONL — entirely in your browser." />
+  <link rel="stylesheet" href="../assets/style.css" />
+  <script defer src="../assets/shared.js"></script>
+  <link rel="canonical" href="https://tools.robinapi.top/tools/regex-log-extractor.html" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="DevKit Foundry" />
+  <meta property="og:title" content="Server Log Pattern Extractor &amp; JSONL Filter — DevKit Foundry" />
+  <meta property="og:description" content="Extract fields from Nginx, systemd, and JSONL logs with regex capture groups, filter rows live, and export CSV/JSON." />
+  <meta property="og:url" content="https://tools.robinapi.top/tools/regex-log-extractor.html" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="Server Log Pattern Extractor &amp; JSONL Filter — DevKit Foundry" />
+  <meta name="twitter:description" content="Extract fields from Nginx, systemd, and JSONL logs with regex capture groups, filter rows live, and export CSV/JSON." />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "Server Log Pattern Extractor & JSONL Filter",
+    "url": "https://tools.robinapi.top/tools/regex-log-extractor.html",
+    "applicationCategory": "DeveloperApplication",
+    "operatingSystem": "Any",
+    "description": "Client-side log parser that extracts named regex capture groups or JSONL fields from server logs and exports CSV, JSON, or JSONL.",
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+  }
+  </script>
+</head>
+<body>
+  <header id="site-header" class="topbar"></header>
+  <main class="container">
+    <section class="hero">
+      <span class="badge">DevOps · Logs</span>
+      <h1>Server Log Pattern Extractor &amp; JSONL Filter</h1>
+      <p>Paste raw Nginx, systemd, or JSONL logs, pull out named fields with regex capture groups (or JSON dot-paths), filter the rows, then copy or download the result as CSV, JSON, or JSONL. Nothing is uploaded.</p>
+    </section>
+
+    <section class="panel">
+      <div class="split" style="grid-template-columns:minmax(160px,220px) 1fr;align-items:end">
+        <div>
+          <label class="label" for="mode">Parse mode</label>
+          <select id="mode">
+            <option value="regex">Regex capture groups</option>
+            <option value="jsonl">JSONL field paths</option>
+          </select>
+        </div>
+        <div>
+          <label class="label" id="pattern-label" for="pattern">Pattern — named groups become columns, e.g. (?&lt;ip&gt;\S+)</label>
+          <input id="pattern" class="input mono" spellcheck="false" autocomplete="off" />
+        </div>
+      </div>
+      <div class="chip-row" style="margin-top:12px" id="presets"></div>
+      <div style="display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-top:12px;font-size:12.5px;color:var(--text-2)">
+        <label style="display:inline-flex;gap:6px;align-items:center"><input id="icase" type="checkbox" checked /> Ignore case</label>
+        <label style="display:inline-flex;gap:6px;align-items:center"><input id="line-no" type="checkbox" checked /> Include line number</label>
+        <span class="mono" style="color:var(--text-3)">Tip: unnamed groups export as group1, group2 …</span>
+      </div>
+
+      <div style="margin-top:16px">
+        <label class="label" for="logs">Log input</label>
+        <textarea id="logs" class="mono" rows="9" spellcheck="false" style="font-size:12.5px;line-height:1.5;resize:vertical"></textarea>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between">
+        <div style="flex:1;min-width:240px">
+          <label class="label" for="filter">Filter rows — plain text or /regex/i</label>
+          <input id="filter" class="input mono" placeholder='e.g. 500   or   /^(4|5)\d\d$/' spellcheck="false" autocomplete="off" />
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <select id="format" style="width:auto;min-width:104px">
+            <option value="csv">CSV</option>
+            <option value="json">JSON</option>
+            <option value="jsonl">JSONL</option>
+          </select>
+          <button id="copy-out" class="btn btn-primary" type="button">Copy</button>
+          <button id="download-out" class="btn" type="button">Download</button>
+        </div>
+      </div>
+
+      <div id="status" style="margin-top:14px;font-size:13.5px" aria-live="polite"></div>
+      <div class="stat-grid" id="stats"></div>
+      <div id="table-wrap" style="margin-top:14px"></div>
+    </section>
+
+    <section id="affiliate-slot" class="affiliate-slot" data-tags="logs,regex,devops,data"></section>
+
+    <section class="faq">
+      <details open>
+        <summary>How do capture groups become columns?</summary>
+        <p>Every named group such as <code class="mono">(?&lt;status&gt;\d{3})</code> turns into its own column. If your pattern has no named groups, numbered groups are exported as <code class="mono">group1</code>, <code class="mono">group2</code>, and so on. Patterns run against each line independently, and every match on a line is collected as a row.</p>
+      </details>
+      <details>
+        <summary>Does this work with JSONL logs?</summary>
+        <p>Yes — switch the parse mode to “JSONL field paths” and list comma-separated dot-paths like <code class="mono">ts,level,status,req.path</code>, or use <code class="mono">*</code> to keep every top-level key. Lines that are not valid JSON are skipped, and the row filter checks both the extracted values and the original line.</p>
+      </details>
+    </section>
+  </main>
+  <footer id="site-footer"></footer>
+
+  <script>
+    const $ = id => document.getElementById(id);
+    const els = {
+      mode: $("mode"), pattern: $("pattern"), patternLabel: $("pattern-label"), logs: $("logs"),
+      filter: $("filter"), format: $("format"), icase: $("icase"), lineNo: $("line-no"),
+      status: $("status"), stats: $("stats"), tableWrap: $("table-wrap")
+    };
+    const MAX_LINES = 20000, MAX_ROWS = 5000, PREVIEW = 100;
+
+    const PRESETS = [
+      {
+        id: "nginx", label: "Nginx access", mode: "regex",
+        pattern: '^(?<ip>\\S+) \\S+ \\S+ \\[(?<time>[^\\]]+)\\] "(?<method>[A-Z]+) (?<path>\\S+) [^"]*" (?<status>\\d{3}) (?<bytes>\\d+|-)',
+        sample: [
+          '10.0.0.14 - - [12/Mar/2025:09:14:02 +0000] "GET /api/v1/orders?page=2 HTTP/1.1" 200 1043 "-" "Mozilla/5.0 (X11; Linux x86_64)"',
+          '172.16.4.9 - - [12/Mar/2025:09:14:03 +0000] "POST /api/v1/checkout HTTP/1.1" 201 512 "-" "curl/8.4.0"',
+          '10.0.0.22 - - [12/Mar/2025:09:14:05 +0000] "GET /healthz HTTP/1.1" 200 2 "-" "kube-probe/1.29"',
+          '203.0.113.77 - - [12/Mar/2025:09:14:07 +0000] "GET /admin/config.php HTTP/1.1" 404 153 "-" "sqlmap/1.7"',
+          '10.0.0.31 - - [12/Mar/2025:09:14:11 +0000] "GET /api/v1/orders/8842 HTTP/1.1" 500 87 "-" "Mozilla/5.0"',
+          '172.16.4.9 - - [12/Mar/2025:09:14:12 +0000] "DELETE /api/v1/carts/9 HTTP/1.1" 204 0 "-" "curl/8.4.0"',
+          '203.0.113.77 - - [12/Mar/2025:09:14:19 +0000] "GET /.env HTTP/1.1" 403 199 "-" "sqlmap/1.7"',
+          '10.0.0.14 - - [12/Mar/2025:09:14:23 +0000] "GET /assets/app.4f2c.js HTTP/1.1" 304 0 "-" "Mozilla/5.0"'
+        ].join("\n")
+      },
+      {
+        id: "systemd", label: "systemd journal", mode: "regex",
+        pattern: '^(?<ts>[A-Z][a-z]{2} +\\d+ \\d{2}:\\d{2}:\\d{2}) (?<host>\\S+) (?<unit>[^\\[:]+)\\[(?<pid>\\d+)\\]: (?<msg>.+)$',
+        sample: [
+          'Mar 12 09:14:02 web-01 systemd[1]: Started Daily apt upgrade and clean activities.',
+          'Mar 12 09:14:07 web-01 sshd[4821]: Failed password for invalid user admin from 203.0.113.77 port 51234 ssh2',
+          'Mar 12 09:14:15 web-01 kernel[0]: TCP: request_sock_TCP: Possible SYN flooding on port 443.',
+          'Mar 12 09:15:01 web-01 cron[902]: (root) CMD (/usr/local/bin/backup.sh)',
+          'Mar 12 09:15:03 web-01 sshd[4822]: Accepted publickey for deploy from 198.51.100.9 port 40188 ssh2',
+          'Mar 12 09:15:11 web-01 nginx[1180]: 2025/03/12 09:15:11 [error] 1180#0: upstream timed out'
+        ].join("\n")
+      },
+      {
+        id: "jsonl", label: "JSONL API", mode: "jsonl",
+        pattern: 'ts,level,status,req.method,req.path,msg',
+        sample: [
+          '{"ts":"2025-03-12T09:14:02Z","level":"info","status":200,"req":{"method":"GET","path":"/api/v1/orders"},"msg":"request completed","dur_ms":12}',
+          '{"ts":"2025-03-12T09:14:03Z","level":"info","status":201,"req":{"method":"POST","path":"/api/v1/checkout"},"msg":"order created","dur_ms":148}',
+          '{"ts":"2025-03-12T09:14:05Z","level":"warn","status":429,"req":{"method":"GET","path":"/api/v1/orders"},"msg":"rate limit hit","dur_ms":2}',
+          '{"ts":"2025-03-12T09:14:11Z","level":"error","status":500,"req":{"method":"GET","path":"/api/v1/orders/8842"},"msg":"db timeout","dur_ms":3001}',
+          '{"ts":"2025-03-12T09:14:12Z","level":"debug","status":204,"req":{"method":"DELETE","path":"/api/v1/carts/9"},"msg":"cart cleared","dur_ms":31}'
+        ].join("\n")
+      },
+      {
+        id: "ssh", label: "SSH auth failures", mode: "regex",
+        pattern: '^(?<ts>\\w+ +\\d+ \\d{2}:\\d{2}:\\d{2}) (?<host>\\S+) \\S+: Failed password for (?:invalid user )?(?<user>\\S+) from (?<ip>[\\d.]+) port (?<port>\\d+)',
+        sample: [
+          'Mar 12 09:14:07 web-01 sshd[4821]: Failed password for invalid user admin from 203.0.113.77 port 51234 ssh2',
+          'Mar 12 09:14:09 web-01 sshd[4821]: Failed password for root from 198.51.100.6 port 40122 ssh2',
+          'Mar 12 09:16:44 web-01 sshd[4903]: Failed password for invalid user oracle from 203.0.113.77 port 51788 ssh2',
+          'Mar 12 09:18:02 web-01 sshd[4955]: Failed password for deploy from 192.0.2.55 port 33012 ssh2',
+          'Mar 12 09:18:31 web-01 sshd[4955]: Failed password for deploy from 192.0.2.55 port 33040 ssh2'
+        ].join("\n")
+      }
+    ];
+    const KNOWN_SAMPLES = new Set(PRESETS.map(p => p.sample));
+
+    let state = { cols: [], rows: [], scanned: 0, matched: 0, truncated: false };
+
+    /* ---------- helpers ---------- */
+    const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const clip = s => { s = String(s); return s.length > 140 ? s.slice(0, 139) + "…" : s; };
+
+    function namedGroups(src) {
+      return [...src.matchAll(/\(\?<([A-Za-z_$][\w$]*)>/g)].map(m => m[1]);
+    }
+
+    /* ---------- extraction ---------- */
+    function extractRegex(pattern, lines) {
+      const flags = "g" + (els.icase.checked ? "i" : "");
+      const re = new RegExp(pattern, flags);
+      const names = namedGroups(pattern);
+      const rows = [];
+      let matched = 0, cols = null;
+
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
+        if (!line.trim()) continue;
+        let m, hit = false;
+        re.lastIndex = 0;
+        while ((m = re.exec(line)) !== null) {
+          hit = true;
+          if (!cols) {
+            cols = names.length ? names.slice() : m.slice(1).map((_, k) => "group" + (k + 1));
+          }
+          const row = { __line: i + 1 };
+          if (names.length) {
+            const g = m.groups || {};
+            for (const n of names) row[n] = g[n] === undefined ? "" : g[n];
+          } else {
+            for (let k = 1; k < m.length; k++) row["group" + k] = m[k] === undefined ? "" : m[k];
+          }
+          row.__raw = line;
+          rows.push(row);
+          if (m[0] === "") re.lastIndex++;
+          if (rows.length >= MAX_ROWS) break;
+        }
+        if (hit) matched++;
+        if (rows.length >= MAX_ROWS) break;
+      }
+      return { rows, matched, cols: cols || [] };
+    }
+
+    const getPath = (obj, path) => path.split(".").reduce((a, k) => (a !== null && typeof a === "object" ? a[k] : undefined), obj);
+
+    function extractJsonl(fieldsStr, lines) {
+      const fields = fieldsStr.split(",").map(s => s.trim()).filter(Boolean);
+      const objs = [];
+      let matched = 0;
+      for (let i = 0; i < lines.length; i++) {
+        const t = lines[i].trim();
+        if (!t) continue;
+        let o;
+        try { o = JSON.parse(t); } catch (_) { continue; }
+        if (!o || typeof o !== "object" || Array.isArray(o)) continue;
+        matched++;
+        objs.push({ line: i + 1, obj: o });
+        if (objs.length >= MAX_ROWS) break;
+      }
+      let cols;
+      if (fields.length === 1 && fields[0] === "*") {
+        const seen = new Set();
+        for (const { obj } of objs) for (const k of Object.keys(obj)) seen.add(k);
+        cols = [...seen];
+      } else {
+        cols = fields;
+      }
+      const rows = objs.map(({ line, obj }) => {
+        const row = { __line: line, __raw: lines[line - 1] || "" };
+        for (const c of cols) {
+          const v = getPath(obj, c);
+          row[c] = v === undefined || v === null ? "" : (typeof v === "object" ? JSON.stringify(v) : v);
+        }
+        return row;
+      });
+      return { rows, matched, cols };
+    }
+
+    /* ---------- filtering ---------- */
+    function filterRows(rows, cols) {
+      const f = els.filter.value.trim();
+      if (!f || !cols.length) return rows;
+      let test;
+      const m = f.match(/^\/(.+)\/([a-z]*)$/);
+      if (m) {
+        let re;
+        try { re = new RegExp(m[1], m[2].replace(/g/g, "")); } catch (_) { return rows; }
+        test = v => re.test(v);
+      } else {
+        const lf = f.toLowerCase();
+        test = v => v.toLowerCase().includes(lf);
+      }
+      const fields = cols.concat(["__raw"]);
+      return rows.filter(r => fields.some(c => test(String(r[c] === undefined ? "" : r[c]))));
+    }
+
+    /* ---------- export ---------- */
+    function exportCols() {
+      return (els.lineNo.checked ? ["__line"] : []).concat(state.cols);
+    }
+    const keyOf = c => (c === "__line" ? "line" : c);
+
+    function toCSV(rows) {
+      const cols = exportCols();
+      const q = v => { const s = String(v === undefined || v === null ? "" : v); return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+      return [cols.map(c => q(keyOf(c))).join(",")]
+        .concat(rows.map(r => cols.map(c => q(r[c])).join(","))).join("\n");
+    }
+    function toJSON(rows) {
+      const cols = exportCols();
+      return JSON.stringify(rows.map(r => { const o = {}; cols.forEach(c => { o[keyOf(c)] = r[c] === undefined ? "" : r[c]; }); return o; }), null, 2);
+    }
+    function toJSONL(rows) {
+      const cols = exportCols();
+      return rows.map(r => { const o = {}; cols.forEach(c => { o[keyOf(c)] = r[c] === undefined ? "" : r[c]; }); return JSON.stringify(o); }).join("\n");
+    }
+    function buildExport() {
+      const fmt = els.format.value;
+      if (!state.rows.length) return "";
+      return fmt === "csv" ? toCSV(state.rows) : fmt === "json" ? toJSON(state.rows) : toJSONL(state.rows);
+    }
+
+    /* ---------- render ---------- */
+    function renderStats(lines, visible) {
+      const rate = state.scanned ? Math.round((state.matched / state.scanned) * 1000) / 10 : 0;
+      const cards = [
+        ["Lines scanned", state.scanned],
+        ["Matched lines", state.matched],
+        ["Rows after filter", visible.length],
+        ["Match rate", rate + "%"]
+      ];
+      els.stats.innerHTML = cards.map(([label, val]) => `
+        <div class="stat">
+          <div class="stat-label">${label}</div>
+          <div class="stat-value">${esc(val)}</div>
+        </div>`).join("");
+    }
+
+    function renderTable(rows) {
+      if (!state.cols.length) {
+        els.tableWrap.innerHTML = `<p style="color:var(--text-2);font-size:13.5px;margin:0">No columns yet — fix the pattern or load a preset.</p>`;
+        return;
+      }
+      if (!rows.length) {
+        els.tableWrap.innerHTML = `<p style="color:var(--text-2);font-size:13.5px;margin:0">No rows match the current pattern and filter.</p>`;
+        return;
+      }
+      const cols = ["__line"].concat(state.cols);
+      const th = 'text-align:left;padding:8px 10px;font-family:var(--font-mono);font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--text-2);border-bottom:1px solid var(--border);white-space:nowrap;background:var(--surface-2);position:sticky;top:0;z-index:1';
+      const td = 'padding:7px 10px;border-bottom:1px solid var(--border);font-family:var(--font-mono);font-size:12px;white-space:nowrap;max-width:300px;overflow:hidden;text-overflow:ellipsis;color:var(--text)';
+      const head = cols.map(c => `<th style="${th}">${esc(keyOf(c))}</th>`).join("");
+      const body = rows.slice(0, PREVIEW).map(r => "<tr>" + cols.map(c =>
+        `<td style="${td}" title="${esc(clip(r[c] === undefined ? "" : r[c]))}">${esc(clip(r[c] === undefined ? "" : r[c]))}</td>`
+      ).join("") + "</tr>").join("");
+      els.tableWrap.innerHTML = `
+        <div style="overflow:auto;max-height:420px;border:1px solid var(--border);border-radius:10px">
+          <table style="width:100%;border-collapse:collapse"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>
+        </div>
+        <p style="margin:8px 0 0;color:var(--text-3);font-size:12px">
+          Showing ${Math.min(rows.length, PREVIEW)} of ${rows.length} row(s) · ${state.cols.length} extracted column(s)
+        </p>`;
+    }
+
+    function run() {
+      const raw = els.logs.value;
+      let lines = raw.split(/\r?\n/);
+      state.truncated = false;
+      if (lines.length > MAX_LINES) { lines = lines.slice(0, MAX_LINES); state.truncated = true; }
+      state.scanned = lines.reduce((n, l) => n + (l.trim() ? 1 : 0), 0);
+
+      const pattern = els.pattern.value;
+      let res = { rows: [], matched: 0, cols: [] };
+      let error = "";
+
+      if (!pattern.trim()) {
+        error = "Enter a pattern to start extracting.";
+      } else if (els.mode.value === "jsonl") {
+        res = extractJsonl(pattern, lines);
+      } else {
+        try {
+          res = extractRegex(pattern, lines);
+        } catch (e) {
+          error = "Invalid regex: " + (e && e.message ? e.message : "could not compile pattern");
+        }
+      }
+
+      state.cols = res.cols;
+      state.matched = res.matched;
+      state.rows = error ? [] : filterRows(res.rows, res.cols);
+
+      renderStats(lines, state.rows);
+      renderTable(state.rows);
+
+      if (error) {
+        els.status.innerHTML = `<span class="status-err">${esc(error)}</span>`;
+      } else if (!state.rows.length) {
+        els.status.innerHTML = `<span class="status-err">0 rows extracted from ${state.scanned} line(s) — check the ${els.mode.value === "jsonl" ? "field paths" : "pattern"}${els.filter.value.trim() ? " or the filter" : ""}.</span>`;
+      } else {
+        const extra = [];
+        if (res.rows.length >= MAX_ROWS) extra.push(`row cap ${MAX_ROWS} reached`);
+        if (state.truncated) extra.push(`first ${MAX_LINES} lines only`);
+        els.status.innerHTML = `<span class="status-ok">Extracted ${res.rows.length} row(s) from ${state.matched} matched line(s).</span>`
+          + (extra.length ? ` <span style="color:var(--text-3)">(${extra.join(", ")})</span>` : "");
+      }
+    }
+
+    /* ---------- presets & events ---------- */
+    const presetsEl = $("presets");
+    presetsEl.innerHTML = PRESETS.map(p => `<button class="chip" type="button" data-id="${p.id}">${p.label}</button>`).join("");
+    presetsEl.querySelectorAll("button").forEach(b => b.addEventListener("click", () => {
+      const p = PRESETS.find(x => x.id === b.dataset.id);
+      if (!p) return;
+      els.mode.value = p.mode;
+      els.pattern.value = p.pattern;
+      const cur = els.logs.value;
+      if (!cur.trim() || KNOWN_SAMPLES.has(cur)) els.logs.value = p.sample;
+      syncMode();
+      run();
+    }));
+
+    function syncMode() {
+      const jsonl = els.mode.value === "jsonl";
+      els.patternLabel.textContent = jsonl
+        ? "Field paths — comma separated dot-paths (use * for all top-level keys)"
+        : "Pattern — named groups become columns, e.g. (?<ip>\\S+)";
+      els.icase.disabled = jsonl;
+      els.icase.parentElement.style.opacity = jsonl ? 0.45 : 1;
+      /* ignore-case only affects regex mode; the user choice is preserved */
+    }
+
+    let t = 0;
+    const debounced = () => { clearTimeout(t); t = setTimeout(run, 120); };
+
+    els.logs.addEventListener("input", debounced);
+    els.pattern.addEventListener("input", debounced);
+    els.filter.addEventListener("input", debounced);
+    els.icase.addEventListener("change", run);
+    els.lineNo.addEventListener("change", run);
+    els.mode.addEventListener("change", () => { syncMode(); run(); });
+
+    $("copy-out").addEventListener("click", e => {
+      const text = buildExport();
+      if (!text) { e.target.textContent = "Nothing"; setTimeout(() => (e.target.textContent = "Copy"), 1200); return; }
+      window.DFCopy(text, e.target);
+    });
+
+    $("download-out").addEventListener("click", () => {
+      const text = buildExport();
+      if (!text) return;
+      const fmt = els.format.value;
+      const mime = fmt === "csv" ? "text/csv;charset=utf-8" : "application/json;charset=utf-8";
+      const stamp = new Date().toISOString().slice(0, 19).replace(/[:T-]/g, "");
+      const blob = new Blob([text], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `log-extract-${stamp}.${fmt}`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+    });
+
+    /* ---------- boot ---------- */
+    els.mode.value = "regex";
+    els.pattern.value = PRESETS[0].pattern;
+    els.logs.value = PRESETS[0].sample;
+    syncMode();
+    run();
+  </script>
+</body>
+</html>

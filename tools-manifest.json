@@ -493,6 +493,19 @@
         "api"
       ],
       "createdAt": "2026-11-29"
+    },
+    {
+      "slug": "regex-log-extractor",
+      "title": "Server Log Pattern Extractor & JSONL Filter",
+      "description": "Paste Nginx, systemd, or JSONL logs, extract matching fields with regex capture groups, and export CSV/JSON.",
+      "category": "DevOps",
+      "tags": [
+        "logs",
+        "regex",
+        "devops",
+        "data"
+      ],
+      "createdAt": "2026-11-29"
     }
   ]
 }

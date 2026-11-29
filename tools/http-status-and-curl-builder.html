@@ -1,0 +1,1066 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>cURL Request Builder &amp; Fetch/Python Code Generator — DevKit Foundry</title>
+  <meta name="description" content="Build HTTP API requests visually and export ready-to-run cURL, JavaScript fetch, and Python requests snippets. Includes an HTTP status code reference — 100% client-side." />
+  <link rel="stylesheet" href="../assets/style.css" />
+  <script defer src="../assets/shared.js"></script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "cURL Request Builder & Fetch/Python Code Generator",
+    "applicationCategory": "DeveloperApplication",
+    "operatingSystem": "Any",
+    "description": "Build HTTP API requests visually and export ready-to-run cURL, JavaScript fetch, and Python requests snippets.",
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+  }
+  </script>
+  <style>
+    [hidden] { display: none !important; }
+
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin: 0 0 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    .tab {
+      min-height: 32px;
+      padding: 0 12px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-2);
+      font-family: inherit;
+      font-size: 13px;
+      cursor: pointer;
+      transition: background 0.16s var(--ease), color 0.16s var(--ease), border-color 0.16s var(--ease);
+    }
+    .tab:hover { color: var(--text); background: var(--surface-2); }
+    .tab.active {
+      color: var(--text);
+      background: var(--surface-2);
+      border-color: var(--border-strong);
+      font-weight: 600;
+    }
+    .tab:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+
+    .url-row { display: flex; gap: 10px; flex-wrap: wrap; }
+    .url-row select { flex: 0 0 auto; width: auto; min-width: 118px; }
+    .url-row input { flex: 1 1 260px; min-width: 0; }
+
+    .row {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.4fr) auto;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+    .row input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      margin: 0;
+      accent-color: var(--text);
+      cursor: pointer;
+    }
+    .row .input { padding: 8px 10px; font-size: 13px; }
+    .row-del { min-height: 34px; padding: 0 10px; color: var(--text-3); }
+    .row-del:hover { color: var(--err); border-color: var(--err); }
+
+    .hint { font-size: 12.5px; color: var(--text-3); margin: 8px 0 0; line-height: 1.5; }
+    .hint.ok { color: var(--ok); }
+    .hint.err { color: var(--err); }
+
+    textarea.code-input {
+      min-height: 180px;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      line-height: 1.55;
+      resize: vertical;
+      tab-size: 2;
+    }
+
+    .code-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+    pre.code {
+      margin: 0;
+      padding: 14px 16px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: auto;
+      max-height: 440px;
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      line-height: 1.6;
+      white-space: pre;
+      tab-size: 2;
+    }
+    pre.code:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+
+    .status-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(196px, 1fr));
+      gap: 10px;
+      margin-top: 14px;
+      max-height: 430px;
+      overflow: auto;
+      padding-right: 4px;
+    }
+    .status-card {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      text-align: left;
+      padding: 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: inherit;
+      font-family: inherit;
+      cursor: pointer;
+      transition: border-color 0.16s var(--ease), transform 0.16s var(--ease);
+    }
+    .status-card:hover { border-color: var(--border-strong); transform: translateY(-1px); }
+    .status-card:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+    .status-code { font-family: var(--font-mono); font-size: 15px; font-weight: 700; letter-spacing: -0.01em; }
+    .c1 .status-code { color: var(--text-3); }
+    .c2 .status-code { color: var(--ok); }
+    .c3 .status-code { color: var(--warn); }
+    .c4 .status-code { color: var(--warn); }
+    .c5 .status-code { color: var(--err); }
+    .status-name { font-size: 12.5px; font-weight: 600; }
+    .status-desc { font-size: 11.5px; color: var(--text-2); line-height: 1.45; }
+    .status-copy { margin-top: 4px; font-family: var(--font-mono); font-size: 10.5px; color: var(--text-3); text-transform: uppercase; letter-spacing: 0.04em; }
+
+    .field-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 12px;
+      margin-top: 12px;
+    }
+
+    @media (max-width: 560px) {
+      .row { grid-template-columns: auto minmax(0, 1fr) auto; }
+      .row .row-v { grid-column: 2 / 4; }
+    }
+  </style>
+</head>
+<body>
+  <header id="site-header" class="topbar"></header>
+  <main class="container">
+    <section class="hero">
+      <span class="badge">API · HTTP</span>
+      <h1>cURL Request Builder &amp; Code Generator</h1>
+      <p>Compose an HTTP request visually — method, URL, query params, headers, auth and body — and copy ready-to-run cURL, JavaScript <code>fetch</code>, or Python <code>requests</code> code. Everything runs in your browser.</p>
+    </section>
+
+    <section class="panel">
+      <div class="url-row">
+        <select id="method" class="input mono" aria-label="HTTP method">
+          <option value="GET">GET</option>
+          <option value="POST" selected>POST</option>
+          <option value="PUT">PUT</option>
+          <option value="PATCH">PATCH</option>
+          <option value="DELETE">DELETE</option>
+          <option value="HEAD">HEAD</option>
+          <option value="OPTIONS">OPTIONS</option>
+        </select>
+        <input id="url" class="input mono" type="text" spellcheck="false" autocapitalize="off" autocomplete="off" value="https://httpbin.org/post" aria-label="Request URL" />
+      </div>
+      <div class="chip-row" id="presets" style="margin-top:12px"></div>
+      <div id="url-note" class="hint"></div>
+
+      <div class="tabs" id="builder-tabs" role="tablist" aria-label="Request sections" style="margin-top:16px">
+        <button class="tab active" type="button" role="tab" aria-selected="true" data-tab="params">Query params</button>
+        <button class="tab" type="button" role="tab" aria-selected="false" data-tab="headers">Headers</button>
+        <button class="tab" type="button" role="tab" aria-selected="false" data-tab="body">Body</button>
+        <button class="tab" type="button" role="tab" aria-selected="false" data-tab="auth">Auth</button>
+      </div>
+
+      <div data-pane="params">
+        <p class="hint" style="margin-top:0">Enabled rows are URL-encoded and appended to the URL. Uncheck a row to keep it without sending it.</p>
+        <div id="param-rows" style="margin-top:12px"></div>
+        <button class="btn" id="add-param" type="button">+ Add parameter</button>
+      </div>
+
+      <div data-pane="headers" hidden>
+        <p class="hint" style="margin-top:0">Request headers, sent in order. <code>Content-Type</code> is added automatically for a body unless you define it here.</p>
+        <div id="header-rows" style="margin-top:12px"></div>
+        <button class="btn" id="add-header" type="button">+ Add header</button>
+      </div>
+
+      <div data-pane="body" hidden>
+        <div class="field-grid" style="margin-top:0">
+          <div>
+            <label class="label" for="body-type">Body type</label>
+            <select id="body-type" class="input">
+              <option value="none">None</option>
+              <option value="json" selected>JSON (application/json)</option>
+              <option value="form">Form URL-encoded</option>
+              <option value="raw">Raw text</option>
+            </select>
+          </div>
+          <div style="display:flex;align-items:flex-end;gap:8px">
+            <button class="btn" id="format-json" type="button">Format JSON</button>
+            <button class="btn" id="clear-body" type="button">Clear</button>
+          </div>
+        </div>
+        <label class="label" for="body-text" style="margin-top:14px">Request body</label>
+        <textarea id="body-text" class="input code-input" spellcheck="false" aria-describedby="body-status"></textarea>
+        <div id="body-status" class="hint"></div>
+      </div>
+
+      <div data-pane="auth" hidden>
+        <label class="label" for="auth-type">Authentication</label>
+        <select id="auth-type" class="input" style="max-width:280px">
+          <option value="none">None</option>
+          <option value="bearer">Bearer token</option>
+          <option value="basic">Basic auth</option>
+          <option value="apikey">API key header</option>
+        </select>
+
+        <div data-auth="bearer" hidden>
+          <div class="field-grid">
+            <div>
+              <label class="label" for="auth-token">Token</label>
+              <input id="auth-token" class="input mono" type="text" spellcheck="false" autocomplete="off" value="YOUR_TOKEN" />
+            </div>
+          </div>
+          <p class="hint">Sent as <code>Authorization: Bearer &lt;token&gt;</code>.</p>
+        </div>
+
+        <div data-auth="basic" hidden>
+          <div class="field-grid">
+            <div>
+              <label class="label" for="auth-user">Username</label>
+              <input id="auth-user" class="input mono" type="text" spellcheck="false" autocomplete="off" value="ada" />
+            </div>
+            <div>
+              <label class="label" for="auth-pass">Password</label>
+              <input id="auth-pass" class="input mono" type="text" spellcheck="false" autocomplete="off" value="s3cret" />
+            </div>
+          </div>
+          <p class="hint">Encoded as base64 in <code>Authorization: Basic …</code>. Nothing is transmitted from this page.</p>
+        </div>
+
+        <div data-auth="apikey" hidden>
+          <div class="field-grid">
+            <div>
+              <label class="label" for="auth-key-name">Header name</label>
+              <input id="auth-key-name" class="input mono" type="text" spellcheck="false" autocomplete="off" value="X-API-Key" />
+            </div>
+            <div>
+              <label class="label" for="auth-key-value">Header value</label>
+              <input id="auth-key-value" class="input mono" type="text" spellcheck="false" autocomplete="off" value="YOUR_API_KEY" />
+            </div>
+          </div>
+        </div>
+
+        <p class="hint" id="auth-note" hidden>No authentication header will be added.</p>
+      </div>
+
+      <div class="stat-grid" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr));margin-top:18px">
+        <div class="stat">
+          <div class="stat-label">Final request URL</div>
+          <div class="mono" id="stat-url" style="font-size:12.5px;word-break:break-all"></div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Headers</div>
+          <div class="stat-value" id="stat-headers" style="font-size:18px">0</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Body size</div>
+          <div class="stat-value" id="stat-size" style="font-size:18px">0 B</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="code-head">
+        <div>
+          <h2 style="margin:0;font-size:16px;letter-spacing:-0.015em">Generated code</h2>
+          <p class="hint" style="margin:4px 0 0">Updates on every keystroke. Pick a language and copy the snippet.</p>
+        </div>
+        <button class="btn btn-primary" id="copy-code" type="button">Copy snippet</button>
+      </div>
+      <div class="tabs" id="code-tabs" role="tablist" aria-label="Code language">
+        <button class="tab active" type="button" role="tab" aria-selected="true" data-ctab="curl">cURL</button>
+        <button class="tab" type="button" role="tab" aria-selected="false" data-ctab="fetch">JavaScript fetch</button>
+        <button class="tab" type="button" role="tab" aria-selected="false" data-ctab="python">Python requests</button>
+      </div>
+      <pre class="code mono" id="code-output" tabindex="0" aria-live="polite"></pre>
+    </section>
+
+    <section id="affiliate-slot" class="affiliate-slot" data-tags="curl,http,api,dev"></section>
+
+    <section class="panel">
+      <h2 style="margin:0;font-size:16px;letter-spacing:-0.015em">HTTP status code reference</h2>
+      <p class="hint" style="margin:6px 0 14px">Click a card to copy the status line (e.g. <code>404 Not Found</code>).</p>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+        <input id="status-search" class="input" type="search" placeholder="Search 404, timeout, redirect…" style="flex:1 1 220px;min-width:0" aria-label="Search status codes" />
+        <div class="chip-row" id="status-filters" role="group" aria-label="Filter by status class"></div>
+      </div>
+      <div class="status-grid" id="status-grid"></div>
+      <div class="hint" id="status-count"></div>
+    </section>
+
+    <section class="faq">
+      <details open>
+        <summary>Does this tool send the request for me?</summary>
+        <p>No. The builder only assembles text — no network call is made and nothing leaves your browser. Copy the snippet into your terminal, a Node script, or a Python file and run it there, which also means you never hit CORS limits or expose credentials to a third-party proxy.</p>
+      </details>
+      <details>
+        <summary>How are headers, Content-Type and auth handled?</summary>
+        <p>Enabled header rows are emitted in the order shown, then the auth header (Bearer, Basic or API key). A <code>Content-Type</code> is added automatically for JSON, form and raw bodies — unless you already define one, so you can always override it. Query parameter keys and values are URL-encoded and appended after any existing query string.</p>
+      </details>
+    </section>
+  </main>
+  <footer id="site-footer"></footer>
+
+  <script>
+    (function () {
+      "use strict";
+
+      var $ = function (id) { return document.getElementById(id); };
+
+      var SAMPLE_BODY = `{
+  "name": "Ada Lovelace",
+  "role": "engineer",
+  "active": true,
+  "tags": ["api", "demo"]
+}`;
+
+      var state = {
+        method: "POST",
+        url: "https://httpbin.org/post",
+        params: [
+          { on: true, k: "source", v: "devkit" },
+          { on: false, k: "format", v: "json" }
+        ],
+        headers: [
+          { on: true, k: "Accept", v: "application/json" },
+          { on: true, k: "X-Request-Id", v: "demo-42" },
+          { on: false, k: "Cache-Control", v: "no-cache" }
+        ],
+        auth: "none",
+        authToken: "YOUR_TOKEN",
+        authUser: "ada",
+        authPass: "s3cret",
+        authKeyName: "X-API-Key",
+        authKeyValue: "YOUR_API_KEY",
+        bodyType: "json",
+        body: SAMPLE_BODY
+      };
+
+      var PRESETS = [
+        {
+          label: "httpbin POST",
+          method: "POST",
+          url: "https://httpbin.org/post",
+          params: [{ on: true, k: "source", v: "devkit" }, { on: false, k: "format", v: "json" }],
+          headers: [{ on: true, k: "Accept", v: "application/json" }, { on: true, k: "X-Request-Id", v: "demo-42" }],
+          auth: "none",
+          bodyType: "json",
+          body: SAMPLE_BODY
+        },
+        {
+          label: "GitHub search",
+          method: "GET",
+          url: "https://api.github.com/search/repositories",
+          params: [{ on: true, k: "q", v: "devkit language:javascript" }, { on: true, k: "sort", v: "stars" }, { on: true, k: "per_page", v: "5" }],
+          headers: [{ on: true, k: "Accept", v: "application/vnd.github+json" }, { on: true, k: "X-GitHub-Api-Version", v: "2022-11-28" }],
+          auth: "none",
+          bodyType: "none",
+          body: SAMPLE_BODY
+        },
+        {
+          label: "JSONPlaceholder",
+          method: "POST",
+          url: "https://jsonplaceholder.typicode.com/posts",
+          params: [],
+          headers: [{ on: true, k: "Accept", v: "application/json" }],
+          auth: "none",
+          bodyType: "json",
+          body: `{
+  "title": "Hello from DevKit Foundry",
+  "body": "A sample post created with the request builder.",
+  "userId": 1
+}`
+        }
+      ];
+
+      /* ---------- helpers ---------- */
+
+      function esc(s) {
+        return String(s).replace(/[&<>"']/g, function (c) {
+          return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+        });
+      }
+
+      function shellQuote(s) {
+        return "'" + String(s).replace(/'/g, "'\\''") + "'";
+      }
+
+      function b64(str) {
+        try {
+          var bytes = new TextEncoder().encode(str);
+          var bin = "";
+          for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+          return btoa(bin);
+        } catch (e) {
+          return "";
+        }
+      }
+
+      function byteLength(str) {
+        try { return new TextEncoder().encode(str).length; } catch (e) { return str.length; }
+      }
+
+      function pyLiteral(value, indent) {
+        indent = indent || 0;
+        var pad = new Array(indent + 1).join(" ");
+        var padIn = new Array(indent + 5).join(" ");
+        if (value === null || value === undefined) return "None";
+        if (typeof value === "boolean") return value ? "True" : "False";
+        if (typeof value === "number") return isFinite(value) ? String(value) : "None";
+        if (typeof value === "string") return JSON.stringify(value);
+        if (Array.isArray(value)) {
+          if (!value.length) return "[]";
+          return "[\n" + value.map(function (v) { return padIn + pyLiteral(v, indent + 4); }).join(",\n") + "\n" + pad + "]";
+        }
+        if (typeof value === "object") {
+          var keys = Object.keys(value);
+          if (!keys.length) return "{}";
+          return "{\n" + keys.map(function (k) {
+            return padIn + JSON.stringify(k) + ": " + pyLiteral(value[k], indent + 4);
+          }).join(",\n") + "\n" + pad + "}";
+        }
+        return "None";
+      }
+
+      function parseForm(text) {
+        var pairs = [];
+        text.split(/\r?\n/).forEach(function (line) {
+          if (!line.trim()) return;
+          var i = line.indexOf("=");
+          if (i === -1) pairs.push([line.trim(), ""]);
+          else pairs.push([line.slice(0, i).trim(), line.slice(i + 1).trim()]);
+        });
+        return pairs;
+      }
+
+      /* ---------- request model ---------- */
+
+      function buildUrl() {
+        var base = state.url.trim();
+        if (!base) return "";
+        if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(base)) base = "https://" + base;
+        var hashIdx = base.indexOf("#");
+        var hash = hashIdx >= 0 ? base.slice(hashIdx) : "";
+        var path = hashIdx >= 0 ? base.slice(0, hashIdx) : base;
+        var pairs = state.params.filter(function (p) { return p.on && p.k.trim(); }).map(function (p) {
+          return encodeURIComponent(p.k.trim()) + "=" + encodeURIComponent(p.v);
+        });
+        if (pairs.length) {
+          var sep = path.indexOf("?") === -1 ? "?" : (/[?&]$/.test(path) ? "" : "&");
+          path += sep + pairs.join("&");
+        }
+        return path + hash;
+      }
+
+      function buildBody() {
+        var raw = state.body || "";
+        if (state.bodyType === "none") return { kind: "none", text: "", valid: true };
+        if (state.bodyType === "json") {
+          var t = raw.trim();
+          if (!t) return { kind: "none", text: "", valid: true };
+          try {
+            var parsed = JSON.parse(t);
+            return { kind: "json", text: JSON.stringify(parsed, null, 2), valid: true, parsed: parsed };
+          } catch (err) {
+            return { kind: "json", text: raw, valid: false, error: err.message };
+          }
+        }
+        if (state.bodyType === "form") {
+          var pairs = parseForm(raw);
+          if (!pairs.length) return { kind: "none", text: "", valid: true };
+          var encoded = pairs.map(function (p) {
+            return encodeURIComponent(p[0]) + "=" + encodeURIComponent(p[1]);
+          }).join("&");
+          return { kind: "form", text: encoded, valid: true, pairs: pairs };
+        }
+        if (!raw.trim()) return { kind: "none", text: "", valid: true };
+        return { kind: "raw", text: raw, valid: true };
+      }
+
+      function buildHeaders(body) {
+        var list = state.headers
+          .filter(function (h) { return h.on && h.k.trim(); })
+          .map(function (h) { return [h.k.trim(), h.v]; });
+
+        if (state.auth === "bearer" && state.authToken) {
+          list.push(["Authorization", "Bearer " + state.authToken]);
+        } else if (state.auth === "basic") {
+          list.push(["Authorization", "Basic " + b64(state.authUser + ":" + state.authPass)]);
+        } else if (state.auth === "apikey" && state.authKeyName.trim()) {
+          list.push([state.authKeyName.trim(), state.authKeyValue]);
+        }
+
+        var hasCT = list.some(function (h) { return h[0].toLowerCase() === "content-type"; });
+        if (!hasCT && body.kind !== "none") {
+          if (body.kind === "json") list.push(["Content-Type", "application/json"]);
+          else if (body.kind === "form") list.push(["Content-Type", "application/x-www-form-urlencoded"]);
+          else list.push(["Content-Type", "text/plain; charset=utf-8"]);
+        }
+        return list;
+      }
+
+      function buildRequest() {
+        var body = buildBody();
+        var url = buildUrl();
+        var urlOk = true;
+        if (url) {
+          try { new URL(url); } catch (e) { urlOk = false; }
+        }
+        return { url: url, headers: buildHeaders(body), body: body, urlOk: urlOk };
+      }
+
+      /* ---------- code generators ---------- */
+
+      function genCurl(req) {
+        if (!req.url) return "# Enter a request URL to generate a cURL command.";
+        var out = "curl -X " + state.method + " " + shellQuote(req.url);
+        req.headers.forEach(function (h) {
+          out += " \\\n  -H " + shellQuote(h[0] + ": " + h[1]);
+        });
+        if (req.body.kind !== "none") {
+          out += " \\\n  --data-raw " + shellQuote(req.body.text);
+        }
+        return out;
+      }
+
+      function genFetch(req) {
+        if (!req.url) return "// Enter a request URL to generate a fetch() snippet.";
+        var out = ["const url = " + JSON.stringify(req.url) + ";"];
+
+        if (req.headers.length) {
+          out.push("");
+          out.push("const headers = {");
+          req.headers.forEach(function (h, i, arr) {
+            out.push("  " + JSON.stringify(h[0]) + ": " + JSON.stringify(h[1]) + (i < arr.length - 1 ? "," : ""));
+          });
+          out.push("};");
+        }
+
+        var bodyExpr = null;
+        if (req.body.kind === "json" && req.body.valid) {
+          out.push("");
+          out.push("const payload = " + JSON.stringify(req.body.parsed, null, 2) + ";");
+          bodyExpr = "JSON.stringify(payload)";
+        } else if (req.body.kind === "form") {
+          out.push("");
+          out.push("const payload = new URLSearchParams({");
+          req.body.pairs.forEach(function (p, i, arr) {
+            out.push("  " + JSON.stringify(p[0]) + ": " + JSON.stringify(p[1]) + (i < arr.length - 1 ? "," : ""));
+          });
+          out.push("});");
+          bodyExpr = "payload";
+        } else if (req.body.kind !== "none") {
+          out.push("");
+          out.push("const payload = " + JSON.stringify(req.body.text) + ";");
+          bodyExpr = "payload";
+        }
+
+        out.push("");
+        out.push("const res = await fetch(url, {");
+        out.push("  method: " + JSON.stringify(state.method) + ",");
+        if (req.headers.length) out.push("  headers,");
+        if (bodyExpr) out.push("  body: " + bodyExpr);
+        out.push("});");
+        out.push("");
+        out.push("const raw = await res.text();");
+        out.push("let data;");
+        out.push("try {");
+        out.push("  data = raw ? JSON.parse(raw) : null;");
+        out.push("} catch {");
+        out.push("  data = raw;");
+        out.push("}");
+        out.push("");
+        out.push("console.log(res.status, res.statusText, data);");
+        return out.join("\n");
+      }
+
+      function genPython(req) {
+        if (!req.url) return "# Enter a request URL to generate a Python snippet.";
+        var out = ["import requests", ""];
+        out.push("url = " + JSON.stringify(req.url));
+
+        if (req.headers.length) {
+          out.push("");
+          out.push("headers = {");
+          req.headers.forEach(function (h) {
+            out.push("    " + JSON.stringify(h[0]) + ": " + JSON.stringify(h[1]) + ",");
+          });
+          out.push("}");
+        }
+
+        var bodyArg = null;
+        if (req.body.kind === "json" && req.body.valid) {
+          out.push("");
+          out.push("payload = " + pyLiteral(req.body.parsed, 0));
+          bodyArg = "json=payload";
+        } else if (req.body.kind === "form") {
+          out.push("");
+          out.push("payload = {");
+          req.body.pairs.forEach(function (p) {
+            out.push("    " + JSON.stringify(p[0]) + ": " + JSON.stringify(p[1]) + ",");
+          });
+          out.push("}");
+          bodyArg = "data=payload";
+        } else if (req.body.kind !== "none") {
+          out.push("");
+          out.push("payload = " + JSON.stringify(req.body.text));
+          bodyArg = "data=payload";
+        }
+
+        out.push("");
+        var args = ["url"];
+        if (req.headers.length) args.push("headers=headers");
+        if (bodyArg) args.push(bodyArg);
+        args.push("timeout=30");
+        out.push("resp = requests." + state.method.toLowerCase() + "(" + args.join(", ") + ")");
+        out.push("");
+        out.push("print(resp.status_code)");
+        out.push("print(resp.text)");
+        return out.join("\n");
+      }
+
+      /* ---------- editors ---------- */
+
+      function renderRows(container, list, keyPlaceholder) {
+        container.innerHTML = list.map(function (row, i) {
+          return '<div class="row" data-idx="' + i + '">' +
+            '<input type="checkbox" class="row-on" ' + (row.on ? "checked" : "") + ' aria-label="Include this row" />' +
+            '<input class="input mono row-k" type="text" spellcheck="false" autocomplete="off" placeholder="' + keyPlaceholder + '" value="' + esc(row.k) + '" aria-label="' + keyPlaceholder + ' name" />' +
+            '<input class="input mono row-v" type="text" spellcheck="false" autocomplete="off" placeholder="value" value="' + esc(row.v) + '" aria-label="' + keyPlaceholder + ' value" />' +
+            '<button class="btn row-del" type="button" aria-label="Remove row">✕</button>' +
+            "</div>";
+        }).join("");
+      }
+
+      function bindEditor(container, list, keyPlaceholder, rerender) {
+        container.addEventListener("input", function (e) {
+          var rowEl = e.target.closest("[data-idx]");
+          if (!rowEl) return;
+          var item = list[Number(rowEl.dataset.idx)];
+          if (!item) return;
+          if (e.target.classList.contains("row-k")) item.k = e.target.value;
+          else if (e.target.classList.contains("row-v")) item.v = e.target.value;
+          else return;
+          update();
+        });
+        container.addEventListener("change", function (e) {
+          if (!e.target.classList.contains("row-on")) return;
+          var rowEl = e.target.closest("[data-idx]");
+          if (!rowEl) return;
+          var item = list[Number(rowEl.dataset.idx)];
+          if (!item) return;
+          item.on = e.target.checked;
+          update();
+        });
+        container.addEventListener("click", function (e) {
+          var btn = e.target.closest(".row-del");
+          if (!btn) return;
+          var rowEl = btn.closest("[data-idx]");
+          if (!rowEl) return;
+          list.splice(Number(rowEl.dataset.idx), 1);
+          rerender();
+          update();
+        });
+      }
+
+      /* ---------- rendering ---------- */
+
+      var codeEl = $("code-output");
+      var activeCodeTab = "curl";
+      var lastGenerated = { curl: "", fetch: "", python: "" };
+
+      function renderCode() {
+        codeEl.textContent = lastGenerated[activeCodeTab] || "";
+      }
+
+      function syncBodyInputs() {
+        var isNone = state.bodyType === "none";
+        $("body-text").disabled = isNone;
+        $("body-text").placeholder = state.bodyType === "form"
+          ? "name=Ada%20Lovelace\nrole=engineer"
+          : "Request body…";
+        $("format-json").disabled = state.bodyType !== "json";
+      }
+
+      function syncAuthInputs() {
+        document.querySelectorAll("[data-auth]").forEach(function (el) {
+          el.hidden = el.dataset.auth !== state.auth;
+        });
+        $("auth-note").hidden = state.auth !== "none";
+      }
+
+      function updateBodyStatus(body) {
+        var el = $("body-status");
+        el.className = "hint";
+        if (body.kind === "none") {
+          el.textContent = "No request body will be sent.";
+          return;
+        }
+        if (body.kind === "json" && !body.valid) {
+          el.className = "hint err";
+          el.textContent = "Invalid JSON: " + body.error + " — the snippets fall back to sending the raw string.";
+          return;
+        }
+        if (body.kind === "json") {
+          el.className = "hint ok";
+          el.textContent = "Valid JSON · " + byteLength(body.text) + " B · Content-Type: application/json";
+        } else if (body.kind === "form") {
+          el.className = "hint ok";
+          el.textContent = body.pairs.length + " field(s) URL-encoded · " + byteLength(body.text) + " B · application/x-www-form-urlencoded";
+        } else {
+          el.textContent = "Raw text · " + byteLength(body.text) + " B · text/plain; charset=utf-8";
+        }
+      }
+
+      function updateUrlNote() {
+        var el = $("url-note");
+        var raw = state.url.trim();
+        el.className = "hint";
+        if (!raw) {
+          el.className = "hint err";
+          el.textContent = "Enter a URL to generate code.";
+          return;
+        }
+        if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(raw)) {
+          el.textContent = "No scheme given — https:// is assumed.";
+        }
+        var req = buildRequest();
+        if (!req.urlOk) {
+          el.className = "hint err";
+          el.textContent = "That URL could not be parsed. Check for stray spaces or characters.";
+        }
+      }
+
+      function update() {
+        var req = buildRequest();
+
+        $("stat-url").textContent = req.url || "(no URL yet)";
+        $("stat-headers").textContent = String(req.headers.length);
+        $("stat-size").textContent = (req.body.kind === "none" ? 0 : byteLength(req.body.text)) + " B";
+
+        updateBodyStatus(req.body);
+        updateUrlNote();
+
+        lastGenerated.curl = genCurl(req);
+        lastGenerated.fetch = genFetch(req);
+        lastGenerated.python = genPython(req);
+        renderCode();
+      }
+
+      /* ---------- status code reference ---------- */
+
+      var STATUS = [
+        { c: 100, n: "Continue", d: "Headers received; the client should send the request body." },
+        { c: 101, n: "Switching Protocols", d: "Server agrees to switch protocols, e.g. to WebSocket." },
+        { c: 102, n: "Processing", d: "WebDAV: the request is still being processed." },
+        { c: 103, n: "Early Hints", d: "Preload hints sent before the final response." },
+        { c: 200, n: "OK", d: "Request succeeded and the response body is present." },
+        { c: 201, n: "Created", d: "A new resource was created; see the Location header." },
+        { c: 202, n: "Accepted", d: "Accepted for processing, but not finished yet." },
+        { c: 203, n: "Non-Authoritative Information", d: "Metadata came from a transforming proxy." },
+        { c: 204, n: "No Content", d: "Success with an empty body — common for DELETE." },
+        { c: 205, n: "Reset Content", d: "Client should reset the document view." },
+        { c: 206, n: "Partial Content", d: "Range request succeeded; only part of the resource." },
+        { c: 207, n: "Multi-Status", d: "WebDAV: multiple independent status codes follow." },
+        { c: 208, n: "Already Reported", d: "WebDAV: binding already listed earlier." },
+        { c: 226, n: "IM Used", d: "Delta encoding applied to the representation." },
+        { c: 300, n: "Multiple Choices", d: "Several representations exist; pick one." },
+        { c: 301, n: "Moved Permanently", d: "Resource moved; update bookmarks and links." },
+        { c: 302, n: "Found", d: "Temporary redirect; keep using the original URL." },
+        { c: 303, n: "See Other", d: "Fetch the result with a GET at another URL." },
+        { c: 304, n: "Not Modified", d: "Cached copy is still valid; no body returned." },
+        { c: 307, n: "Temporary Redirect", d: "Like 302, but the method must not change." },
+        { c: 308, n: "Permanent Redirect", d: "Like 301, but the method must not change." },
+        { c: 400, n: "Bad Request", d: "Malformed syntax, invalid JSON, or bad parameters." },
+        { c: 401, n: "Unauthorized", d: "Missing or invalid credentials — authenticate first." },
+        { c: 402, n: "Payment Required", d: "Reserved for paid access or quota billing." },
+        { c: 403, n: "Forbidden", d: "Authenticated, but not allowed to access this." },
+        { c: 404, n: "Not Found", d: "No resource at this URL (or hidden from you)." },
+        { c: 405, n: "Method Not Allowed", d: "Endpoint exists but not for this HTTP verb." },
+        { c: 406, n: "Not Acceptable", d: "No representation matches your Accept header." },
+        { c: 407, n: "Proxy Authentication Required", d: "Authenticate with the proxy first." },
+        { c: 408, n: "Request Timeout", d: "Client took too long to send the request." },
+        { c: 409, n: "Conflict", d: "State conflict, e.g. duplicate create or stale edit." },
+        { c: 410, n: "Gone", d: "Resource existed but has been permanently removed." },
+        { c: 411, n: "Length Required", d: "Content-Length header is required." },
+        { c: 412, n: "Precondition Failed", d: "If-Match / If-Unmodified-Since failed." },
+        { c: 413, n: "Payload Too Large", d: "Body exceeds the server's size limit." },
+        { c: 414, n: "URI Too Long", d: "Request URL is longer than the server allows." },
+        { c: 415, n: "Unsupported Media Type", d: "Wrong Content-Type for this endpoint." },
+        { c: 416, n: "Range Not Satisfiable", d: "Requested byte range cannot be served." },
+        { c: 417, n: "Expectation Failed", d: "Expect header could not be met." },
+        { c: 418, n: "I'm a Teapot", d: "April Fools' RFC 2324 joke status." },
+        { c: 421, n: "Misdirected Request", d: "Server cannot produce a response for this authority." },
+        { c: 422, n: "Unprocessable Entity", d: "Syntax is fine but validation failed." },
+        { c: 423, n: "Locked", d: "WebDAV: the resource is locked." },
+        { c: 425, n: "Too Early", d: "Replay risk; retry without early data." },
+        { c: 426, n: "Upgrade Required", d: "Client must switch to TLS or another protocol." },
+        { c: 428, n: "Precondition Required", d: "Conditional request needed to avoid lost updates." },
+        { c: 429, n: "Too Many Requests", d: "Rate limited — back off and retry later." },
+        { c: 431, n: "Request Header Fields Too Large", d: "Headers exceed the server's limit." },
+        { c: 451, n: "Unavailable For Legal Reasons", d: "Blocked for legal or censorship reasons." },
+        { c: 500, n: "Internal Server Error", d: "Unhandled server-side exception." },
+        { c: 501, n: "Not Implemented", d: "Server does not support this functionality." },
+        { c: 502, n: "Bad Gateway", d: "Upstream returned an invalid response." },
+        { c: 503, n: "Service Unavailable", d: "Overloaded or in maintenance — retry later." },
+        { c: 504, n: "Gateway Timeout", d: "Upstream did not respond in time." },
+        { c: 505, n: "HTTP Version Not Supported", d: "Server rejects the request's HTTP version." },
+        { c: 506, n: "Variant Also Negotiates", d: "Content negotiation is misconfigured." },
+        { c: 507, n: "Insufficient Storage", d: "WebDAV: server is out of storage." },
+        { c: 508, n: "Loop Detected", d: "WebDAV: infinite loop while processing." },
+        { c: 510, n: "Not Extended", d: "Further extensions to the request are required." },
+        { c: 511, n: "Network Authentication Required", d: "Captive portal login needed." }
+      ];
+
+      var statusFilter = "all";
+      var statusQuery = "";
+
+      function renderStatus() {
+        var q = statusQuery.trim().toLowerCase();
+        var rows = STATUS.filter(function (s) {
+          if (statusFilter !== "all" && String(s.c).charAt(0) !== statusFilter) return false;
+          if (!q) return true;
+          return String(s.c).indexOf(q) === 0 || s.n.toLowerCase().indexOf(q) !== -1 || s.d.toLowerCase().indexOf(q) !== -1;
+        });
+        $("status-grid").innerHTML = rows.map(function (s) {
+          return '<button class="status-card c' + String(s.c).charAt(0) + '" type="button" data-code="' + s.c + '" data-name="' + esc(s.n) + '">' +
+            '<span class="status-code">' + s.c + "</span>" +
+            '<span class="status-name">' + esc(s.n) + "</span>" +
+            '<span class="status-desc">' + esc(s.d) + "</span>" +
+            '<span class="status-copy">Copy</span>' +
+            "</button>";
+        }).join("");
+        $("status-count").textContent = "Showing " + rows.length + " of " + STATUS.length + " status codes.";
+      }
+
+      function copyText(text, el) {
+        if (typeof window.DFCopy === "function") return window.DFCopy(text, el);
+        if (navigator.clipboard) return navigator.clipboard.writeText(text);
+      }
+
+      /* ---------- wiring ---------- */
+
+      var paramRows = $("param-rows");
+      var headerRows = $("header-rows");
+
+      function rerenderParams() { renderRows(paramRows, state.params, "param"); }
+      function rerenderHeaders() { renderRows(headerRows, state.headers, "header"); }
+
+      rerenderParams();
+      rerenderHeaders();
+      bindEditor(paramRows, state.params, "param", rerenderParams);
+      bindEditor(headerRows, state.headers, "header", rerenderHeaders);
+
+      $("add-param").addEventListener("click", function () {
+        state.params.push({ on: true, k: "", v: "" });
+        rerenderParams();
+        update();
+        var inputs = paramRows.querySelectorAll(".row-k");
+        if (inputs.length) inputs[inputs.length - 1].focus();
+      });
+
+      $("add-header").addEventListener("click", function () {
+        state.headers.push({ on: true, k: "", v: "" });
+        rerenderHeaders();
+        update();
+        var inputs = headerRows.querySelectorAll(".row-k");
+        if (inputs.length) inputs[inputs.length - 1].focus();
+      });
+
+      $("method").addEventListener("change", function (e) {
+        state.method = e.target.value;
+        update();
+      });
+
+      $("url").addEventListener("input", function (e) {
+        state.url = e.target.value;
+        update();
+      });
+
+      $("body-type").addEventListener("change", function (e) {
+        state.bodyType = e.target.value;
+        if (state.bodyType === "form" && !/[=]/.test(state.body)) {
+          state.body = "name=Ada Lovelace\nrole=engineer";
+        }
+        $("body-text").value = state.body;
+        syncBodyInputs();
+        update();
+      });
+
+      $("body-text").addEventListener("input", function (e) {
+        state.body = e.target.value;
+        update();
+      });
+
+      $("format-json").addEventListener("click", function () {
+        try {
+          state.body = JSON.stringify(JSON.parse(state.body), null, 2);
+          $("body-text").value = state.body;
+          update();
+        } catch (err) {
+          $("body-status").className = "hint err";
+          $("body-status").textContent = "Cannot format: " + err.message;
+        }
+      });
+
+      $("clear-body").addEventListener("click", function () {
+        state.body = "";
+        $("body-text").value = "";
+        update();
+      });
+
+      $("auth-type").addEventListener("change", function (e) {
+        state.auth = e.target.value;
+        syncAuthInputs();
+        update();
+      });
+
+      [["auth-token", "authToken"], ["auth-user", "authUser"], ["auth-pass", "authPass"],
+       ["auth-key-name", "authKeyName"], ["auth-key-value", "authKeyValue"]].forEach(function (pair) {
+        $(pair[0]).addEventListener("input", function (e) {
+          state[pair[1]] = e.target.value;
+          update();
+        });
+      });
+
+      // builder tabs
+      var builderTabs = Array.prototype.slice.call(document.querySelectorAll("#builder-tabs .tab"));
+      var builderPanes = Array.prototype.slice.call(document.querySelectorAll("[data-pane]"));
+      builderTabs.forEach(function (tab) {
+        tab.addEventListener("click", function () {
+          builderTabs.forEach(function (t) {
+            var on = t === tab;
+            t.classList.toggle("active", on);
+            t.setAttribute("aria-selected", on ? "true" : "false");
+          });
+          builderPanes.forEach(function (p) {
+            p.hidden = p.dataset.pane !== tab.dataset.tab;
+          });
+        });
+      });
+
+      // code tabs
+      var codeTabs = Array.prototype.slice.call(document.querySelectorAll("#code-tabs .tab"));
+      codeTabs.forEach(function (tab) {
+        tab.addEventListener("click", function () {
+          activeCodeTab = tab.dataset.ctab;
+          codeTabs.forEach(function (t) {
+            var on = t === tab;
+            t.classList.toggle("active", on);
+            t.setAttribute("aria-selected", on ? "true" : "false");
+          });
+          renderCode();
+        });
+      });
+
+      $("copy-code").addEventListener("click", function (e) {
+        copyText(codeEl.textContent, e.currentTarget);
+      });
+
+      // presets
+      $("presets").innerHTML = PRESETS.map(function (p, i) {
+        return '<button class="chip" type="button" data-preset="' + i + '">' + esc(p.label) + "</button>";
+      }).join("");
+      $("presets").addEventListener("click", function (e) {
+        var btn = e.target.closest("[data-preset]");
+        if (!btn) return;
+        var p = PRESETS[Number(btn.dataset.preset)];
+        if (!p) return;
+        state.method = p.method;
+        state.url = p.url;
+        state.params = p.params.map(function (r) { return { on: r.on, k: r.k, v: r.v }; });
+        state.headers = p.headers.map(function (r) { return { on: r.on, k: r.k, v: r.v }; });
+        state.auth = p.auth;
+        state.bodyType = p.bodyType;
+        state.body = p.body;
+
+        $("method").value = state.method;
+        $("url").value = state.url;
+        $("auth-type").value = state.auth;
+        $("body-type").value = state.bodyType;
+        $("body-text").value = state.body;
+
+        rerenderParams();
+        rerenderHeaders();
+        syncAuthInputs();
+        syncBodyInputs();
+        update();
+      });
+
+      // status filters
+      var FILTERS = [
+        { id: "all", label: "All" },
+        { id: "1", label: "1xx" },
+        { id: "2", label: "2xx" },
+        { id: "3", label: "3xx" },
+        { id: "4", label: "4xx" },
+        { id: "5", label: "5xx" }
+      ];
+      $("status-filters").innerHTML = FILTERS.map(function (f, i) {
+        return '<button class="chip' + (i === 0 ? " active" : "") + '" type="button" data-filter="' + f.id + '">' + f.label + "</button>";
+      }).join("");
+
+      $("status-filters").addEventListener("click", function (e) {
+        var btn = e.target.closest("[data-filter]");
+        if (!btn) return;
+        statusFilter = btn.dataset.filter;
+        $("status-filters").querySelectorAll(".chip").forEach(function (c) {
+          c.classList.toggle("active", c === btn);
+        });
+        renderStatus();
+      });
+
+      $("status-search").addEventListener("input", function (e) {
+        statusQuery = e.target.value;
+        renderStatus();
+      });
+
+      $("status-grid").addEventListener("click", function (e) {
+        var card = e.target.closest("[data-code]");
+        if (!card) return;
+        var label = card.querySelector(".status-copy");
+        copyText(card.dataset.code + " " + card.dataset.name, label);
+      });
+
+      // initial paint
+      $("method").value = state.method;
+      $("url").value = state.url;
+      $("body-type").value = state.bodyType;
+      $("body-text").value = state.body;
+      $("auth-type").value = state.auth;
+      syncAuthInputs();
+      syncBodyInputs();
+      renderStatus();
+      update();
+    })();
+  </script>
+</body>
+</html>

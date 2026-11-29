@@ -113,6 +113,19 @@
         "infra"
       ],
       "createdAt": "2026-11-29"
+    },
+    {
+      "slug": "http-status-and-curl-builder",
+      "title": "cURL Request Builder & Fetch/Python Code Generator",
+      "description": "Build HTTP API requests visually and export ready-to-run cURL, JavaScript fetch, and Python requests snippets.",
+      "category": "API",
+      "tags": [
+        "curl",
+        "http",
+        "api",
+        "dev"
+      ],
+      "createdAt": "2026-11-29"
     }
   ]
 }

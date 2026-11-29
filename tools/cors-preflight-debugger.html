@@ -1,0 +1,395 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>CORS Policy &amp; Preflight Headers Generator — DevKit Foundry</title>
+  <meta name="description" content="Diagnose browser CORS errors and generate exact Access-Control-Allow-Origin, Methods and Headers configs for your backend." />
+  <link rel="canonical" href="https://tools.robinapi.top/tools/cors-preflight-debugger.html" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="DevKit Foundry" />
+  <meta property="og:title" content="CORS Policy &amp; Preflight Headers Generator — DevKit Foundry" />
+  <meta property="og:description" content="Explain any CORS browser error, simulate the OPTIONS preflight, and copy ready-to-paste CORS headers for your backend." />
+  <meta property="og:url" content="https://tools.robinapi.top/tools/cors-preflight-debugger.html" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="CORS Policy &amp; Preflight Headers Generator — DevKit Foundry" />
+  <link rel="stylesheet" href="../assets/style.css" />
+  <script defer src="../assets/shared.js"></script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "CORS Policy & Preflight Headers Generator",
+    "url": "https://tools.robinapi.top/tools/cors-preflight-debugger.html",
+    "description": "Diagnose browser CORS errors and generate exact Access-Control-Allow-Origin, Methods and Headers configurations for common backends.",
+    "applicationCategory": "DeveloperApplication",
+    "operatingSystem": "Any",
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+  }
+  </script>
+  <style>
+    .code { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 14px; margin: 12px 0 0; font-size: 12.5px; line-height: 1.65; white-space: pre; overflow-x: auto; }
+    .check { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; color: var(--text-2); padding: 5px 0; border-top: 1px solid var(--border); }
+    .check:first-child { border-top: 0; }
+    .check b { font-family: var(--font-mono); font-weight: 700; min-width: 14px; }
+    code { font-family: var(--font-mono); font-size: 12px; background: var(--surface-3); padding: 1px 5px; border-radius: 5px; }
+    .note { font-size: 13px; color: var(--text-2); margin: 10px 0 0; }
+    .row2 { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; justify-content: space-between; }
+  </style>
+</head>
+<body>
+  <header id="site-header" class="topbar"></header>
+  <main class="container">
+    <section class="hero">
+      <span class="badge">API · HTTP</span>
+      <h1>CORS Policy &amp; Preflight Headers Generator</h1>
+      <p>Describe the request your browser makes, see whether it triggers an <code>OPTIONS</code> preflight, and copy the exact <code>Access-Control-*</code> headers your backend must return.</p>
+    </section>
+
+    <section class="panel">
+      <div class="split">
+        <div>
+          <label class="label" for="origin">Browser origin (scheme + host + port)</label>
+          <input id="origin" class="input mono" value="https://app.example.com" autocomplete="off" spellcheck="false" />
+        </div>
+        <div>
+          <label class="label" for="method">Request method</label>
+          <select id="method"><option>GET</option><option selected>POST</option><option>PUT</option><option>PATCH</option><option>DELETE</option><option>HEAD</option></select>
+        </div>
+      </div>
+      <div class="split" style="margin-top:14px">
+        <div>
+          <label class="label" for="req-headers">Headers your frontend sends</label>
+          <input id="req-headers" class="input mono" value="content-type, authorization, x-request-id" autocomplete="off" spellcheck="false" />
+        </div>
+        <div>
+          <label class="label" for="content-type">Content-Type</label>
+          <select id="content-type"><option selected>application/json</option><option>text/plain</option><option>application/x-www-form-urlencoded</option><option>multipart/form-data</option><option value="">none / no body</option></select>
+        </div>
+      </div>
+      <div class="split" style="margin-top:14px">
+        <div>
+          <label class="label" for="allowed-methods">Methods your API allows</label>
+          <input id="allowed-methods" class="input mono" value="GET, POST, PUT, PATCH, DELETE" autocomplete="off" spellcheck="false" />
+        </div>
+        <div>
+          <label class="label" for="maxage">Access-Control-Max-Age (seconds)</label>
+          <input id="maxage" class="input mono" type="number" min="0" max="86400" step="60" value="600" />
+        </div>
+      </div>
+      <div style="margin-top:14px">
+        <label class="label" for="expose">Response headers JavaScript should read (optional)</label>
+        <input id="expose" class="input mono" value="x-request-id, x-ratelimit-remaining" autocomplete="off" spellcheck="false" />
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:18px;margin-top:14px">
+        <label class="note" style="margin:0;display:inline-flex;align-items:center;gap:8px;cursor:pointer"><input id="creds" type="checkbox" /> Send cookies / credentials</label>
+        <label class="note" style="margin:0;display:inline-flex;align-items:center;gap:8px;cursor:pointer"><input id="wildcard" type="checkbox" /> Public API (allow any origin with <code>*</code>)</label>
+      </div>
+      <div class="chip-row" id="presets" style="margin-top:14px"></div>
+    </section>
+
+    <section class="panel">
+      <div class="row2">
+        <h2 style="margin:0;font-size:16px">Generated response headers</h2>
+        <button id="copy-headers" class="btn btn-primary" type="button">Copy headers</button>
+      </div>
+      <div id="verdict" class="note" aria-live="polite"></div>
+      <pre id="headers-out" class="code mono" aria-live="polite"></pre>
+      <div id="checks" style="margin-top:14px"></div>
+      <div id="notes"></div>
+    </section>
+
+    <section class="panel">
+      <h2 style="margin:0 0 10px;font-size:16px">Drop-in configuration</h2>
+      <div class="chip-row" id="snippet-tabs"></div>
+      <div style="display:flex;justify-content:flex-end;margin-top:10px">
+        <button id="copy-snippet" class="btn" type="button">Copy snippet</button>
+      </div>
+      <pre id="snippet-out" class="code mono"></pre>
+    </section>
+
+    <section class="panel">
+      <label class="label" for="err">Debug a real browser console error</label>
+      <select id="err"></select>
+      <div id="err-body" class="note"></div>
+    </section>
+
+    <section id="affiliate-slot" class="affiliate-slot" data-tags="cors,api,http,web,security"></section>
+
+    <section class="faq">
+      <details open>
+        <summary>Why does my request send an OPTIONS preflight at all?</summary>
+        <p>Browsers skip the preflight only for "simple" requests: method GET, HEAD or POST, only CORS-safelisted headers, and a Content-Type of text/plain, application/x-www-form-urlencoded or multipart/form-data. Anything else — a JSON body, an Authorization header, PUT/DELETE — forces an OPTIONS round-trip first, and that OPTIONS response must itself carry the Access-Control-Allow-* headers.</p>
+      </details>
+      <details>
+        <summary>Can I use Access-Control-Allow-Origin: * with cookies?</summary>
+        <p>No. With credentials, browsers reject a wildcard origin. The server must echo the exact requesting origin, send Access-Control-Allow-Credentials: true, and add Vary: Origin so shared caches never serve one site's response to another.</p>
+      </details>
+    </section>
+  </main>
+  <footer id="site-footer"></footer>
+
+  <script>
+  (function () {
+    "use strict";
+    var el = function (id) { return document.getElementById(id); };
+    var $o = el("origin"), $m = el("method"), $ms = el("allowed-methods"), $h = el("req-headers"),
+      $ct = el("content-type"), $cr = el("creds"), $w = el("wildcard"), $ma = el("maxage"), $ex = el("expose"),
+      $out = el("headers-out"), $ver = el("verdict"), $chk = el("checks"), $notes = el("notes"),
+      $tabs = el("snippet-tabs"), $snip = el("snippet-out"), $err = el("err"), $errBody = el("err-body"),
+      $presets = el("presets");
+    var SAFE_M = ["GET", "HEAD", "POST"];
+    var SAFE_H = ["accept", "accept-language", "content-language", "content-type", "range"];
+    var SIMPLE_CT = ["application/x-www-form-urlencoded", "multipart/form-data", "text/plain"];
+
+    function list(v) {
+      var seen = {}, out = [];
+      String(v || "").split(/[,\s]+/).forEach(function (p) {
+        var t = p.trim(), k = t.toLowerCase();
+        if (t && !seen[k]) { seen[k] = 1; out.push(t); }
+      });
+      return out;
+    }
+    function canon(h) {
+      return h.split("-").map(function (w) { return w ? w.charAt(0).toUpperCase() + w.slice(1) : w; }).join("-");
+    }
+    function hl(a) { return a.map(function (h) { return h[0] + ": " + h[1]; }); }
+
+    /* presets: [label, origin, method, headers, content-type, creds, wildcard, max-age, expose] */
+    var PRESETS = [
+      ["SPA + JWT", "https://app.example.com", "POST", "content-type, authorization, x-request-id", "application/json", 0, 0, 600, "x-request-id, x-ratelimit-remaining"],
+      ["Cookie session", "https://shop.example.com", "PUT", "content-type, x-csrf-token", "application/json", 1, 0, 600, "x-request-id"],
+      ["Public read API", "https://anywhere.dev", "GET", "", "", 0, 1, 86400, ""],
+      ["Localhost dev", "http://localhost:5173", "POST", "content-type, authorization", "application/json", 1, 0, 300, ""],
+      ["File upload", "https://admin.example.com", "PUT", "x-upload-token", "multipart/form-data", 1, 0, 1200, "x-request-id"]
+    ];
+    $presets.innerHTML = PRESETS.map(function (p, i) {
+      return '<button class="chip" type="button" data-i="' + i + '">' + p[0] + "</button>";
+    }).join("");
+    $presets.addEventListener("click", function (e) {
+      var b = e.target.closest("button[data-i]");
+      if (!b) return;
+      var p = PRESETS[+b.dataset.i];
+      $o.value = p[1]; $m.value = p[2]; $h.value = p[3]; $ct.value = p[4];
+      $cr.checked = !!p[5]; $w.checked = !!p[6]; $ma.value = p[7]; $ex.value = p[8];
+      render();
+    });
+
+    /* error library: [id, console label, cause, fix] */
+    var ERRORS = [
+      ["acao", "No 'Access-Control-Allow-Origin' header is present on the requested resource",
+        "The response never carried the header, a proxy stripped it, or a redirect landed on a host that does not send it.",
+        "Echo the exact Origin on the final response and keep it on 4xx/5xx too — a 500 without CORS headers looks like a CORS bug."],
+      ["wildcreds", "The 'Access-Control-Allow-Origin' header must not be '*' when the request's credentials mode is 'include'",
+        "fetch() used credentials: 'include' (or withCredentials = true) while the server replied with *.",
+        "Reply with the concrete origin, add Access-Control-Allow-Credentials: true and Vary: Origin. Never use * on authenticated endpoints."],
+      ["headers", "Request header field authorization is not allowed by Access-Control-Allow-Headers in preflight response",
+        "The OPTIONS response listed fewer names than the browser asked for. Matching is case-insensitive, but each header must be listed.",
+        "Copy Access-Control-Request-Headers into Access-Control-Allow-Headers."],
+      ["method", "Method PUT is not allowed by Access-Control-Allow-Methods in preflight response",
+        "The preflight omitted the verb, or only listed GET, POST.",
+        "List every verb the endpoint accepts: GET, POST, PUT, PATCH, DELETE. OPTIONS itself does not need to be listed."],
+      ["status", "Response to preflight request doesn't pass access control check: It does not have HTTP ok status",
+        "OPTIONS returned 401/403/404/405/500 — auth middleware or a router with no OPTIONS handler rejected it before CORS ran.",
+        "Short-circuit OPTIONS with a 204 before authentication, or register an explicit OPTIONS route."],
+      ["redirect", "Response to preflight request doesn't pass access control check: Redirect is not allowed for a preflight request",
+        "The server answered OPTIONS with a 301/302 (http to https, trailing slash, www canonicalisation).",
+        "Call the canonical URL directly and answer the preflight with 204. Check proxy rewrites too."],
+      ["null", "Origin 'null' has been blocked by CORS policy",
+        "The page runs from file://, a sandboxed iframe or a data: URL, so the browser sends Origin: null.",
+        "Serve the page over http(s) from a real host. Never allow-list 'null': any sandboxed document can claim it."]
+    ];
+    $err.innerHTML = ERRORS.map(function (e) { return '<option value="' + e[0] + '">' + e[1] + "</option>"; }).join("");
+    function renderError() {
+      var f = ERRORS.filter(function (e) { return e[0] === $err.value; })[0] || ERRORS[0];
+      $errBody.innerHTML = "<p style='margin:8px 0 0'><b style='color:var(--text)'>Cause.</b> " + f[2] + "</p>" +
+        "<p style='margin:6px 0 0'><b style='color:var(--text)'>Fix.</b> " + f[3] + "</p>";
+    }
+    $err.addEventListener("change", renderError);
+
+    /* ---------- snippet builders ---------- */
+    var SNIPS = [["http", "HTTP exchange"], ["express", "Express"], ["nginx", "nginx"], ["fastapi", "FastAPI"]];
+    var active = "http";
+    $tabs.innerHTML = SNIPS.map(function (t) {
+      return '<button class="chip' + (t[0] === active ? " active" : "") + '" type="button" data-k="' + t[0] + '">' + t[1] + "</button>";
+    }).join("");
+    $tabs.addEventListener("click", function (e) {
+      var b = e.target.closest("button[data-k]");
+      if (!b) return;
+      active = b.dataset.k;
+      Array.prototype.forEach.call($tabs.children, function (c) { c.classList.toggle("active", c === b); });
+      render();
+    });
+
+    function buildHttp(s) {
+      var L = [], n = 2;
+      if (s.preflight) {
+        L.push("### 1. Browser preflight (sent automatically)", "OPTIONS /api/your-endpoint HTTP/1.1", "Origin: " + s.origin,
+          "Access-Control-Request-Method: " + s.method);
+        if (s.reqHeaders.length) L.push("Access-Control-Request-Headers: " + s.reqHeaders.join(", "));
+        L.push("", "HTTP/1.1 204 No Content");
+        L = L.concat(hl(s.pre)).concat([""]);
+      } else { n = 1; }
+      L.push("### " + n + ". Actual request", s.method + " /api/your-endpoint HTTP/1.1", "Origin: " + s.origin);
+      if (s.ct) L.push("Content-Type: " + s.ct);
+      s.reqHeaders.forEach(function (h) { if (h !== "content-type") L.push(canon(h) + ": ..."); });
+      if (s.creds) L.push("Cookie: session=abc123");
+      L.push("", "HTTP/1.1 200 OK");
+      return L.concat(hl(s.act)).join("\n");
+    }
+
+    function buildExpress(s) {
+      var wild = s.acao === "*", L = ["// Express 4/5 — mount before your routes (handles OPTIONS too)"];
+      if (wild) L.push("app.use((req, res, next) => {", '  res.setHeader("Access-Control-Allow-Origin", "*");');
+      else L.push("const ALLOWED = [" + JSON.stringify(s.origin) + "];", "app.use((req, res, next) => {",
+        "  if (!ALLOWED.includes(req.headers.origin)) return next();",
+        '  res.setHeader("Access-Control-Allow-Origin", req.headers.origin);',
+        '  res.setHeader("Vary", "Origin");');
+      if (s.creds) L.push('  res.setHeader("Access-Control-Allow-Credentials", "true");');
+      if (s.expose.length) L.push('  res.setHeader("Access-Control-Expose-Headers", ' + JSON.stringify(s.exposeCanon) + ");");
+      L.push('  if (req.method === "OPTIONS") {',
+        '    res.setHeader("Access-Control-Allow-Methods", ' + JSON.stringify(s.methods.join(", ")) + ");");
+      if (s.allowHeaders.length) L.push('    res.setHeader("Access-Control-Allow-Headers", ' + JSON.stringify(s.allowHeaders.join(", ")) + ");");
+      if (s.maxAge) L.push('    res.setHeader("Access-Control-Max-Age", ' + JSON.stringify(String(s.maxAge)) + ");");
+      L.push("    return res.sendStatus(204);", "  }", "  next();", "});");
+      return L.join("\n");
+    }
+
+    function buildNginx(s) {
+      var wild = s.acao === "*", L = [], p = wild ? "" : "    ";
+      if (!wild) L.push("map $http_origin $cors_origin {", '  default "";', '  "' + s.origin + '" $http_origin;', "}", "", "server {", "  location /api/ {");
+      L.push(p + (wild ? 'add_header Access-Control-Allow-Origin "*" always;' : "add_header Access-Control-Allow-Origin $cors_origin always;"));
+      if (!wild) L.push(p + "add_header Vary Origin always;");
+      L.push(p + 'add_header Access-Control-Allow-Methods "' + s.methods.join(", ") + '" always;');
+      if (s.allowHeaders.length) L.push(p + 'add_header Access-Control-Allow-Headers "' + s.allowHeaders.join(", ") + '" always;');
+      if (s.creds) L.push(p + 'add_header Access-Control-Allow-Credentials "true" always;');
+      if (s.maxAge) L.push(p + "add_header Access-Control-Max-Age " + s.maxAge + " always;");
+      if (s.expose.length) L.push(p + 'add_header Access-Control-Expose-Headers "' + s.exposeCanon + '" always;');
+      L.push(p + "if ($request_method = OPTIONS) { return 204; }");
+      if (!wild) L.push("  }", "}");
+      return L.join("\n");
+    }
+
+    function buildFastapi(s) {
+      var q = function (m) { return JSON.stringify(m); };
+      var L = ["from fastapi import FastAPI", "from fastapi.middleware.cors import CORSMiddleware", "", "app = FastAPI()", "app.add_middleware(",
+        "    CORSMiddleware,", "    allow_origins=[" + q(s.acao === "*" ? "*" : s.origin) + "],",
+        "    allow_methods=[" + s.methods.map(q).join(", ") + "],",
+        "    allow_headers=[" + s.allowHeaders.map(q).join(", ") + "],",
+        "    allow_credentials=" + (s.creds ? "True" : "False") + ","];
+      if (s.expose.length) L.push("    expose_headers=[" + s.expose.map(function (h) { return q(canon(h)); }).join(", ") + "],");
+      L.push("    max_age=" + s.maxAge + ",", ")");
+      return L.join("\n");
+    }
+
+    /* ---------- render ---------- */
+    var lastHeaders = "", lastSnippet = "";
+
+    function render() {
+      var origin = $o.value.trim().replace(/\/+$/, "");
+      var okOrigin = origin === "null" || /^https?:\/\/[^\s/?#]+$/i.test(origin);
+      var method = $m.value;
+      var methods = list($ms.value).map(function (x) { return x.toUpperCase(); });
+      var reqH = list($h.value).map(function (x) { return x.toLowerCase(); });
+      var ct = $ct.value, creds = $cr.checked, wild = $w.checked;
+      var maxAge = Math.max(0, Math.min(86400, parseInt($ma.value, 10) || 0));
+      var expose = list($ex.value).map(function (x) { return x.toLowerCase(); });
+
+      var why = [];
+      if (SAFE_M.indexOf(method) < 0) why.push(method + " is not a safelisted method");
+      if (ct && SIMPLE_CT.indexOf(ct) < 0) why.push("Content-Type " + ct + " is not safelisted");
+      reqH.forEach(function (x) { if (SAFE_H.indexOf(x) < 0) why.push("custom header " + x); });
+      var preflight = why.length > 0;
+
+      var allow = reqH.slice();
+      if (ct && allow.indexOf("content-type") < 0) allow.push("content-type");
+      var allowH = allow.map(canon);
+
+      var notes = [], acao;
+      if (!origin) {
+        acao = wild && !creds ? "*" : "https://app.example.com";
+        notes.push("Enter the exact origin: scheme + host + port, no path.");
+      } else if (origin === "null") {
+        acao = creds ? "null" : "*";
+        notes.push("<code>Origin: null</code> comes from file:// pages, sandboxed iframes and some redirects. Anyone can forge it — never use it as an auth signal.");
+      } else if (wild) {
+        if (creds) { acao = origin; notes.push("<code>*</code> is rejected when credentials are included, so the exact origin is echoed instead."); }
+        else acao = "*";
+      } else acao = origin;
+      if (origin && !okOrigin) notes.push("Not a bare origin — drop the path, query string and trailing slash.");
+
+      var shown = origin || "https://app.example.com";
+      var common = [["Access-Control-Allow-Origin", acao]];
+      if (acao !== "*") common.push(["Vary", "Origin"]);
+
+      var ph = common.slice(), ah = common.slice();
+      if (methods.length) ph.push(["Access-Control-Allow-Methods", methods.join(", ")]);
+      if (allowH.length) ph.push(["Access-Control-Allow-Headers", allowH.join(", ")]);
+      if (creds) { ph.push(["Access-Control-Allow-Credentials", "true"]); ah.push(["Access-Control-Allow-Credentials", "true"]); }
+      if (maxAge) ph.push(["Access-Control-Max-Age", String(maxAge)]);
+      if (expose.length) ah.push(["Access-Control-Expose-Headers", expose.map(canon).join(", ")]);
+
+      var s = { origin: shown, method: method, methods: methods, reqHeaders: reqH, ct: ct, creds: creds, maxAge: maxAge,
+        expose: expose, exposeCanon: expose.map(canon).join(", "), acao: acao, preflight: preflight, pre: ph, act: ah, allowHeaders: allowH };
+
+      $ver.innerHTML = preflight
+        ? '<span class="badge">Preflight required</span> The browser sends <code>OPTIONS</code> first because: ' + why.join("; ") + "."
+        : '<span class="badge">Simple request</span> No <code>OPTIONS</code> round-trip: the browser sends ' + method + " directly, but the response still needs <code>Access-Control-Allow-Origin</code>.";
+
+      var lines = [];
+      if (preflight) {
+        lines.push("# Preflight — OPTIONS /api/your-endpoint  →  204 No Content");
+        lines = lines.concat(hl(ph)).concat([""]);
+      }
+      lines.push("# Actual response — " + method + " /api/your-endpoint  →  200 OK");
+      lastHeaders = lines.concat(hl(ah)).join("\n");
+      $out.textContent = lastHeaders;
+
+      var listed = allowH.map(function (x) { return x.toLowerCase(); });
+      var missing = reqH.filter(function (x) { return listed.indexOf(x) < 0; });
+      var checks = [];
+      checks.push(creds && acao === "*"
+        ? { t: "warn", m: "<code>*</code> with credentials is rejected by every browser: echo the exact origin." }
+        : { t: "ok", m: creds ? "Exact origin echoed with <code>Access-Control-Allow-Credentials: true</code>." : "No credentials requested, so <code>*</code> is legal for a public API." });
+      checks.push(acao === "*"
+        ? { t: "ok", m: "Wildcard in use: add <code>Vary: Origin</code> only if you later echo the origin." }
+        : { t: "ok", m: "<code>Vary: Origin</code> set, so caches never replay one site's response to another." });
+      checks.push(missing.length
+        ? { t: "warn", m: "Not covered by <code>Access-Control-Allow-Headers</code>: " + missing.join(", ") + "." }
+        : { t: "ok", m: reqH.length ? "All " + reqH.length + " requested header(s) are allowed." : "No custom request headers — nothing extra to allow." });
+      checks.push(methods.indexOf(method) < 0
+        ? { t: "warn", m: method + " is missing from your allowed-methods list, so the preflight would fail." }
+        : { t: "ok", m: method + " is listed in <code>Access-Control-Allow-Methods</code>." });
+      checks.push(!preflight
+        ? { t: "info", m: "No preflight here, so <code>Access-Control-Max-Age</code> is unused." }
+        : maxAge > 0
+          ? { t: "ok", m: "Preflight cached for " + maxAge + "s (Chromium caps it at 7200s)." }
+          : { t: "warn", m: "No <code>Access-Control-Max-Age</code>, so every non-simple call pays a preflight round-trip." });
+      checks.push(expose.length
+        ? { t: "ok", m: "JavaScript can read: " + expose.map(canon).join(", ") + "." }
+        : { t: "info", m: "No expose-headers — JS only sees CORS-safelisted response headers." });
+      checks.push({ t: "info", m: "Send these headers on 4xx/5xx too, or server errors look like CORS errors." });
+
+      $chk.innerHTML = checks.map(function (c) {
+        var col = c.t === "ok" ? "var(--ok)" : c.t === "warn" ? "var(--warn)" : "var(--text-3)";
+        var mark = c.t === "ok" ? "✓" : c.t === "warn" ? "!" : "i";
+        return '<div class="check"><b style="color:' + col + '">' + mark + "</b><span>" + c.m + "</span></div>";
+      }).join("");
+      $notes.innerHTML = notes.map(function (n) { return '<p class="note">' + n + "</p>"; }).join("");
+
+      var builders = { http: buildHttp, express: buildExpress, nginx: buildNginx, fastapi: buildFastapi };
+      lastSnippet = builders[active](s);
+      $snip.textContent = lastSnippet;
+    }
+
+    el("copy-headers").addEventListener("click", function (e) { window.DFCopy(lastHeaders, e.currentTarget); });
+    el("copy-snippet").addEventListener("click", function (e) { window.DFCopy(lastSnippet, e.currentTarget); });
+    [$o, $h, $ms, $ma, $ex].forEach(function (n) { n.addEventListener("input", render); });
+    [$m, $ct, $cr, $w].forEach(function (n) { n.addEventListener("change", render); });
+
+    renderError();
+    render();
+  })();
+  </script>
+</body>
+</html>

@@ -32,3 +32,4 @@
 - [Cron Expression Explainer & Next 10 Execution Times](https://tools.robinapi.top/tools/cron-expression-next-runs.html) (DevOps): Decode 5-field POSIX cron schedules into plain English and preview exact upcoming UTC and local run timestamps.
 - [Bulk UUID v4, UUID v7, ULID & Crypto Secret Generator](https://tools.robinapi.top/tools/uuid-ulid-nanoid-generator.html) (Security): Generate cryptographically secure UUIDv4, time-ordered UUIDv7, ULID, and 256-bit hex/base64 API keys via Web Crypto.
 - [URL Parser, Query String Editor & UTM Campaign Builder](https://tools.robinapi.top/tools/url-query-utm-parser-builder.html) (Web): Break down complex URLs into editable query parameters, decode percent-encoding, and export clean links.
+- [CORS Policy & Preflight Headers Generator](https://tools.robinapi.top/tools/cors-preflight-debugger.html) (API): Diagnose browser CORS errors and generate exact Access-Control-Allow-Origin/Methods/Headers configs for your backend.

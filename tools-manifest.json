@@ -385,6 +385,20 @@
         "dev"
       ],
       "createdAt": "2026-11-29"
+    },
+    {
+      "slug": "cors-preflight-debugger",
+      "title": "CORS Policy & Preflight Headers Generator",
+      "description": "Diagnose browser CORS errors and generate exact Access-Control-Allow-Origin/Methods/Headers configs for your backend.",
+      "category": "API",
+      "tags": [
+        "cors",
+        "api",
+        "http",
+        "web",
+        "security"
+      ],
+      "createdAt": "2026-11-29"
     }
   ]
 }

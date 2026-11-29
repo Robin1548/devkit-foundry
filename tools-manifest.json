@@ -399,6 +399,20 @@
         "security"
       ],
       "createdAt": "2026-11-29"
+    },
+    {
+      "slug": "markdown-table-csv-converter",
+      "title": "CSV / TSV ↔ GitHub Markdown Table & JSON Converter",
+      "description": "Paste spreadsheet rows or CSV text to generate aligned GitHub-Flavored Markdown tables or clean JSON arrays.",
+      "category": "Data",
+      "tags": [
+        "markdown",
+        "csv",
+        "json",
+        "data",
+        "dev"
+      ],
+      "createdAt": "2026-11-29"
     }
   ]
 }

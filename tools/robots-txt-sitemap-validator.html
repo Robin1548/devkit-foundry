@@ -1,0 +1,360 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>robots.txt &amp; XML Sitemap Generator for AI/Search Bots — DevKit Foundry</title>
+  <meta name="description" content="Configure allow/disallow rules for Googlebot, Bingbot, GPTBot, and ClaudeBot and generate clean robots.txt files plus a validated XML sitemap." />
+  <link rel="stylesheet" href="../assets/style.css" />
+  <script defer src="../assets/shared.js"></script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "robots.txt & XML Sitemap Generator for AI/Search Bots",
+    "url": "https://tools.robinapi.top/tools/robots-txt-sitemap-validator.html",
+    "applicationCategory": "WebApplication",
+    "operatingSystem": "Any",
+    "description": "Build per-crawler robots.txt rules for Googlebot, Bingbot, GPTBot and ClaudeBot, and generate a validated XML sitemap — entirely in your browser.",
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+  }
+  </script>
+  <link rel="canonical" href="https://tools.robinapi.top/tools/robots-txt-sitemap-validator.html" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="DevKit Foundry" />
+  <meta property="og:title" content="robots.txt &amp; XML Sitemap Generator for AI/Search Bots — DevKit Foundry" />
+  <meta property="og:description" content="Generate per-bot robots.txt rules for Googlebot, Bingbot, GPTBot and ClaudeBot plus a validated XML sitemap. 100% client-side." />
+  <meta property="og:url" content="https://tools.robinapi.top/tools/robots-txt-sitemap-validator.html" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="robots.txt &amp; XML Sitemap Generator for AI/Search Bots — DevKit Foundry" />
+  <meta name="twitter:description" content="Configure allow/disallow rules per crawler and generate clean robots.txt files and XML sitemaps locally." />
+</head>
+<body>
+  <header id="site-header" class="topbar"></header>
+  <main class="container">
+    <section class="hero">
+      <span class="badge">Web · SEO</span>
+      <h1>robots.txt &amp; XML Sitemap Generator</h1>
+      <p>Set crawl rules for search engines and AI crawlers, then generate a spec-compliant <code>robots.txt</code> and <code>sitemap.xml</code> — with live validation. Nothing leaves your browser.</p>
+    </section>
+
+    <section class="panel">
+      <h2 style="margin:0 0 4px;font-size:15px;letter-spacing:-.015em">1 · Crawler rules</h2>
+      <p style="margin:0 0 12px;color:var(--text-2);font-size:13px">Each enabled bot becomes its own <span class="mono">User-agent</span> block. Longer paths win, so <span class="mono">/blog</span> can stay open while everything else is closed.</p>
+      <div class="chip-row" id="presets"></div>
+      <div id="bot-rows" style="margin-top:14px;display:grid;gap:10px"></div>
+
+      <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;margin-top:16px">
+        <div style="flex:1;min-width:240px">
+          <label class="label" for="sitemap-url">Sitemap URL(s) — comma separated, emitted as <span class="mono">Sitemap:</span> directives</label>
+          <input id="sitemap-url" class="input mono" value="https://example.com/sitemap.xml" spellcheck="false" />
+        </div>
+        <label style="display:flex;gap:8px;align-items:center;min-height:40px;font-size:13px;color:var(--text-2)">
+          <input type="checkbox" id="with-comments" checked /> Include header comments
+        </label>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center">
+        <div class="chip-row" id="tabs">
+          <button class="chip active" type="button" data-view="robots">robots.txt</button>
+          <button class="chip" type="button" data-view="sitemap">sitemap.xml</button>
+        </div>
+        <div style="display:flex;gap:8px">
+          <button id="copy-out" class="btn btn-primary" type="button">Copy</button>
+          <button id="download-out" class="btn" type="button">Download</button>
+        </div>
+      </div>
+      <textarea id="output" class="mono" rows="16" readonly spellcheck="false" aria-label="Generated output" style="margin-top:12px;font-size:12.5px;line-height:1.6;resize:vertical"></textarea>
+      <div id="out-meta" class="mono" style="margin-top:8px;font-size:11.5px;color:var(--text-3)"></div>
+    </section>
+
+    <section class="panel">
+      <h2 style="margin:0 0 4px;font-size:15px;letter-spacing:-.015em">2 · Sitemap URL list</h2>
+      <p style="margin:0 0 12px;color:var(--text-2);font-size:13px">One absolute URL per line. Duplicates are removed, relative URLs are skipped, and the XML is escaped for you.</p>
+      <textarea id="urls" class="mono" rows="6" spellcheck="false" aria-label="Sitemap URLs" style="font-size:12.5px;line-height:1.6">https://example.com/
+https://example.com/blog/ai-crawlers
+https://example.com/docs/robots-txt
+https://example.com/pricing</textarea>
+      <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:12px">
+        <div style="flex:1;min-width:150px">
+          <label class="label" for="changefreq">Change frequency</label>
+          <select id="changefreq">
+            <option value="weekly" selected>weekly</option>
+            <option value="daily">daily</option>
+            <option value="monthly">monthly</option>
+            <option value="always">always</option>
+            <option value="hourly">hourly</option>
+            <option value="yearly">yearly</option>
+            <option value="never">never</option>
+            <option value="none">omit tag</option>
+          </select>
+        </div>
+        <div style="flex:1;min-width:130px">
+          <label class="label" for="priority">Priority (0.0–1.0)</label>
+          <input id="priority" class="input mono" type="number" min="0" max="1" step="0.1" value="0.8" />
+        </div>
+        <div style="flex:1;min-width:150px">
+          <label class="label" for="lastmod">Last modified</label>
+          <input id="lastmod" class="input mono" type="date" />
+        </div>
+        <label style="display:flex;gap:8px;align-items:center;min-height:40px;font-size:13px;color:var(--text-2)">
+          <input type="checkbox" id="use-lastmod" checked /> Add lastmod
+        </label>
+      </div>
+      <div id="sitemap-meta" class="mono" style="margin-top:10px;font-size:11.5px;color:var(--text-3)"></div>
+    </section>
+
+    <section class="panel">
+      <h2 style="margin:0 0 10px;font-size:15px;letter-spacing:-.015em">3 · Live checks</h2>
+      <div id="checks" style="display:grid;gap:8px"></div>
+    </section>
+
+    <section id="affiliate-slot" class="affiliate-slot" data-tags="seo,robots,web,ai"></section>
+
+    <section class="faq">
+      <details open>
+        <summary>How do I block GPTBot and ClaudeBot but keep search engines?</summary>
+        <p>Set Googlebot and Bingbot to “Allow everything”, then set GPTBot and ClaudeBot to “Disallow everything”. Each bot gets an independent <span class="mono">User-agent</span> block, and robots.txt rules are only advisory — well-behaved crawlers honour them, others may not.</p>
+      </details>
+      <details>
+        <summary>Does Crawl-delay still work, and are my URLs uploaded anywhere?</summary>
+        <p><span class="mono">Crawl-delay</span> is ignored by Googlebot, Bingbot and most AI crawlers; use Search Console or Bing Webmaster Tools rate limits instead. Everything on this page runs locally in JavaScript, so no URL, rule, or sitemap ever leaves your browser.</p>
+      </details>
+    </section>
+  </main>
+  <footer id="site-footer"></footer>
+
+  <script>
+    const $ = id => document.getElementById(id);
+
+    const bots = [
+      { id: "googlebot", name: "Googlebot", kind: "Search", on: true, mode: "allow", paths: "", delay: "" },
+      { id: "bingbot", name: "Bingbot", kind: "Search", on: true, mode: "allow", paths: "", delay: "" },
+      { id: "gptbot", name: "GPTBot", kind: "AI", on: true, mode: "only", paths: "/blog, /docs", delay: "" },
+      { id: "claudebot", name: "ClaudeBot", kind: "AI", on: true, mode: "only", paths: "/blog, /docs", delay: "" }
+    ];
+
+    const PRESETS = [
+      { label: "Allow all bots", apply: b => { b.on = true; b.mode = "allow"; b.paths = ""; } },
+      { label: "Search only (block AI)", apply: b => { b.on = true; b.mode = b.kind === "AI" ? "block" : "allow"; b.paths = ""; } },
+      { label: "AI on /blog only", apply: b => { b.on = true; b.mode = b.kind === "AI" ? "only" : "allow"; b.paths = b.kind === "AI" ? "/blog, /docs" : ""; } },
+      { label: "Block admin paths", apply: b => { b.on = true; b.mode = "custom"; b.paths = "/admin, /cart, /checkout"; } }
+    ];
+
+    const rowsEl = $("bot-rows");
+    const output = $("output");
+    let view = "robots";
+
+    rowsEl.innerHTML = bots.map(b => `
+      <div class="stat" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:10px 12px">
+        <label style="display:flex;align-items:center;gap:8px;min-width:168px;font-size:13.5px;cursor:pointer">
+          <input type="checkbox" data-id="${b.id}" data-field="on" ${b.on ? "checked" : ""} />
+          <strong>${b.name}</strong>
+          <span class="badge" style="font-size:10px;padding:1px 6px">${b.kind}</span>
+        </label>
+        <select class="input" data-id="${b.id}" data-field="mode" aria-label="${b.name} rule" style="max-width:210px">
+          <option value="allow">Allow everything</option>
+          <option value="block">Disallow everything</option>
+          <option value="custom">Disallow listed paths</option>
+          <option value="only">Allow only listed paths</option>
+        </select>
+        <input class="input mono" data-id="${b.id}" data-field="paths" value="${b.paths}" placeholder="/admin, /cart" spellcheck="false" aria-label="${b.name} paths" style="flex:1;min-width:150px" />
+        <input class="input mono" type="number" min="1" max="60" data-id="${b.id}" data-field="delay" value="${b.delay}" placeholder="delay s" aria-label="${b.name} crawl delay" style="max-width:98px" />
+      </div>`).join("");
+
+    function parsePaths(raw) {
+      return String(raw || "").split(/[,\n]/).map(s => s.trim()).filter(Boolean)
+        .map(p => (p.startsWith("/") ? p : "/" + p));
+    }
+
+    function syncRows() {
+      bots.forEach(b => {
+        const row = rowsEl.querySelector(`[data-id="${b.id}"][data-field="mode"]`);
+        const paths = rowsEl.querySelector(`[data-id="${b.id}"][data-field="paths"]`);
+        if (row) row.value = b.mode;
+        if (paths) {
+          const off = !(b.mode === "custom" || b.mode === "only");
+          paths.disabled = off;
+          paths.style.opacity = off ? 0.45 : 1;
+        }
+        const box = rowsEl.querySelector(`[data-id="${b.id}"][data-field="on"]`);
+        if (box) box.checked = b.on;
+      });
+    }
+
+    function buildRobots() {
+      const out = [];
+      if ($("with-comments").checked) {
+        out.push("# robots.txt — generated with DevKit Foundry",
+          "# https://tools.robinapi.top/tools/robots-txt-sitemap-validator.html",
+          "# Rules are advisory: crawlers that ignore robots.txt may still fetch these paths.",
+          "");
+      }
+      for (const b of bots.filter(x => x.on)) {
+        out.push("User-agent: " + b.name);
+        const paths = parsePaths(b.paths);
+        if (b.mode === "block") out.push("Disallow: /");
+        else if (b.mode === "only") {
+          out.push("Disallow: /");
+          paths.forEach(p => out.push("Allow: " + p));
+        } else if (b.mode === "custom") {
+          if (!paths.length) out.push("Allow: /");
+          else paths.forEach(p => out.push("Disallow: " + p));
+        } else out.push("Allow: /");
+        const d = parseInt(b.delay, 10);
+        if (Number.isInteger(d) && d > 0) out.push("Crawl-delay: " + d);
+        out.push("");
+      }
+      const sm = $("sitemap-url").value.split(/[\s,]+/).filter(Boolean);
+      sm.forEach(u => out.push("Sitemap: " + u));
+      return out.join("\n").trimEnd() + "\n";
+    }
+
+    function esc(s) {
+      return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;").replace(/'/g, "&apos;");
+    }
+
+    function buildSitemap() {
+      const lines = $("urls").value.split("\n").map(s => s.trim()).filter(Boolean);
+      const cf = $("changefreq").value;
+      const prRaw = $("priority").value.trim();
+      const useLast = $("use-lastmod").checked && $("lastmod").value;
+      const seen = new Set(), bad = [], xml = ['<?xml version="1.0" encoding="UTF-8"?>',
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'];
+      let duplicates = 0;
+      for (const raw of lines) {
+        let href;
+        try {
+          const u = new URL(raw);
+          if (u.protocol !== "http:" && u.protocol !== "https:") throw new Error("scheme");
+          href = u.href;
+        } catch (_) { bad.push(raw); continue; }
+        if (seen.has(href)) { duplicates++; continue; }
+        seen.add(href);
+        xml.push("  <url>", "    <loc>" + esc(href) + "</loc>");
+        if (useLast) xml.push("    <lastmod>" + esc($("lastmod").value) + "</lastmod>");
+        if (cf !== "none") xml.push("    <changefreq>" + cf + "</changefreq>");
+        if (prRaw !== "" && !isNaN(Number(prRaw))) xml.push("    <priority>" + Number(prRaw).toFixed(1) + "</priority>");
+        xml.push("  </url>");
+      }
+      xml.push("</urlset>");
+      return { xml: xml.join("\n") + "\n", count: seen.size, bad, duplicates, total: lines.length };
+    }
+
+    function render() {
+      const robots = buildRobots();
+      const sm = buildSitemap();
+      const text = view === "robots" ? robots : sm.xml;
+      output.value = text;
+      const bytes = new Blob([text]).size;
+      const extra = view === "robots"
+        ? bots.filter(b => b.on).length + " agent block(s)"
+        : sm.count + " URL(s)";
+      $("out-meta").textContent = (view === "robots" ? "robots.txt" : "sitemap.xml") + " · " +
+        (text.split("\n").length - 1) + " lines · " + bytes + " bytes · " + extra;
+      $("sitemap-meta").textContent = sm.total + " line(s) parsed · " + sm.count +
+        " unique URL(s) · " + sm.bad.length + " invalid · " + sm.duplicates + " duplicate(s)";
+      runChecks(robots, sm);
+    }
+
+    function runChecks(robots, sm) {
+      const items = [];
+      const add = (lvl, msg) => items.push({ lvl, msg });
+      const active = bots.filter(b => b.on);
+
+      if (!active.length) add("err", "No crawler is enabled — the robots.txt output would be empty.");
+      active.forEach(b => {
+        const paths = parsePaths(b.paths);
+        if ((b.mode === "custom" || b.mode === "only") && !paths.length)
+          add("warn", b.name + " has no paths listed; falling back to " + (b.mode === "only" ? "Disallow: /" : "Allow: /") + ".");
+        if (b.mode === "block") add("warn", b.name + " is fully blocked — its crawler cannot index any page.");
+        if (b.mode === "only" && paths.length)
+          add("ok", b.name + " may crawl only " + paths.join(", ") + " (all other paths disallowed).");
+        if (parseInt(b.delay, 10) > 0)
+          add("warn", "Crawl-delay for " + b.name + " is ignored by Googlebot, Bingbot and most AI crawlers.");
+        paths.filter(p => p.includes("*") || p.endsWith("$")).length &&
+          add("warn", b.name + " uses wildcard patterns; only Googlebot and Bingbot honour * and $ reliably.");
+      });
+
+      const sms = $("sitemap-url").value.split(/[\s,]+/).filter(Boolean);
+      if (!sms.length) add("warn", "No Sitemap: directive — crawlers may take longer to discover your sitemap.");
+      sms.forEach(u => {
+        let ok = false;
+        try { const p = new URL(u).protocol; ok = p === "http:" || p === "https:"; } catch (_) {}
+        if (!ok) add("err", "Sitemap URL is not an absolute http(s) URL: " + u);
+      });
+
+      sm.bad.forEach(u => add("err", "Skipped invalid sitemap URL (must be absolute): " + u));
+      if (sm.count === 0) add("err", "Sitemap contains no valid URLs.");
+      if (sm.count > 50000) add("err", "A sitemap may hold at most 50,000 URLs — split it into a sitemap index.");
+      if (sm.duplicates) add("warn", sm.duplicates + " duplicate URL(s) were dropped from the sitemap.");
+      const pr = Number($("priority").value);
+      if ($("priority").value.trim() !== "" && (isNaN(pr) || pr < 0 || pr > 1))
+        add("err", "Priority must be a number between 0.0 and 1.0.");
+      if (new Blob([sm.xml]).size > 50 * 1024 * 1024) add("err", "Sitemap exceeds the 50 MB uncompressed limit.");
+      if (/[<>]/.test(robots)) add("err", "robots.txt contains markup characters — check your path input.");
+      if (!items.some(i => i.lvl === "err" || i.lvl === "warn"))
+        add("ok", "All checks passed — robots.txt and sitemap.xml look clean.");
+
+      const tone = { ok: "var(--ok)", warn: "var(--warn)", err: "var(--err)" };
+      const label = { ok: "OK", warn: "WARN", err: "ERROR" };
+      $("checks").innerHTML = items.map(i => `
+        <div style="display:flex;gap:10px;align-items:flex-start;background:var(--surface-2);border:1px solid var(--border);border-radius:9px;padding:9px 12px">
+          <span class="mono" style="font-size:10.5px;font-weight:700;letter-spacing:.04em;color:${tone[i.lvl]};min-width:42px;padding-top:2px">${label[i.lvl]}</span>
+          <span style="font-size:13px;color:var(--text-2)">${i.msg}</span>
+        </div>`).join("");
+    }
+
+    rowsEl.addEventListener("input", e => {
+      const t = e.target, id = t.dataset.id;
+      if (!id) return;
+      const b = bots.find(x => x.id === id);
+      if (!b) return;
+      if (t.dataset.field === "on") b.on = t.checked;
+      else if (t.dataset.field === "mode") {
+        b.mode = t.value;
+        const paths = rowsEl.querySelector(`[data-id="${id}"][data-field="paths"]`);
+        if (paths) { const off = !(b.mode === "custom" || b.mode === "only"); paths.disabled = off; paths.style.opacity = off ? 0.45 : 1; }
+      } else b[t.dataset.field] = t.value;
+      render();
+    });
+
+    $("presets").innerHTML = PRESETS.map((p, i) => `<button class="chip" type="button" data-preset="${i}">${p.label}</button>`).join("");
+    $("presets").addEventListener("click", e => {
+      const btn = e.target.closest("button[data-preset]");
+      if (!btn) return;
+      bots.forEach(b => PRESETS[Number(btn.dataset.preset)].apply(b));
+      syncRows();
+      render();
+    });
+
+    $("tabs").addEventListener("click", e => {
+      const btn = e.target.closest("button[data-view]");
+      if (!btn) return;
+      view = btn.dataset.view;
+      $("tabs").querySelectorAll("button").forEach(b => b.classList.toggle("active", b === btn));
+      render();
+    });
+
+    $("copy-out").addEventListener("click", e => window.DFCopy(output.value, e.currentTarget));
+    $("download-out").addEventListener("click", () => {
+      const name = view === "robots" ? "robots.txt" : "sitemap.xml";
+      const url = URL.createObjectURL(new Blob([output.value], { type: view === "robots" ? "text/plain" : "application/xml" }));
+      const a = document.createElement("a");
+      a.href = url; a.download = name;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    });
+
+    ["sitemap-url", "with-comments", "urls", "changefreq", "priority", "lastmod", "use-lastmod"]
+      .forEach(id => { const el = $(id); el.addEventListener("input", render); el.addEventListener("change", render); });
+
+    $("lastmod").value = new Date().toISOString().slice(0, 10);
+    syncRows();
+    render();
+  </script>
+</body>
+</html>

@@ -440,6 +440,19 @@
         "security"
       ],
       "createdAt": "2026-11-29"
+    },
+    {
+      "slug": "robots-txt-sitemap-validator",
+      "title": "robots.txt & XML Sitemap Generator for AI/Search Bots",
+      "description": "Configure allow/disallow rules for Googlebot, Bingbot, GPTBot, and ClaudeBot and generate clean robots.txt files.",
+      "category": "Web",
+      "tags": [
+        "seo",
+        "robots",
+        "web",
+        "ai"
+      ],
+      "createdAt": "2026-11-29"
     }
   ]
 }

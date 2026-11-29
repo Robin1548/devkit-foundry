@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Unix Epoch Timestamp ↔ ISO-8601 &amp; Timezone Converter — DevKit Foundry</title>
+  <meta name="description" content="Convert seconds/milliseconds epoch timestamps between UTC, Beijing (UTC+8), and local timezones instantly. Free, offline, 100% client-side converter." />
+  <link rel="stylesheet" href="../assets/style.css" />
+  <script defer src="../assets/shared.js"></script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "Unix Epoch Timestamp ↔ ISO-8601 & Timezone Converter",
+    "description": "Convert seconds/milliseconds epoch timestamps between UTC, Beijing (UTC+8), and local timezones instantly.",
+    "url": "https://tools.robinapi.top/tools/unix-timestamp-iso8601-tool.html",
+    "applicationCategory": "DeveloperApplication",
+    "operatingSystem": "Any",
+    "browserRequirements": "Requires JavaScript",
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+  }
+  </script>
+  <link rel="canonical" href="https://tools.robinapi.top/tools/unix-timestamp-iso8601-tool.html" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="DevKit Foundry" />
+  <meta property="og:title" content="Unix Epoch Timestamp ↔ ISO-8601 &amp; Timezone Converter — DevKit Foundry" />
+  <meta property="og:description" content="Convert epoch seconds/milliseconds to ISO-8601 in UTC, Beijing (UTC+8) and your local timezone — with offsets, weekday and relative time." />
+  <meta property="og:url" content="https://tools.robinapi.top/tools/unix-timestamp-iso8601-tool.html" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="Unix Epoch Timestamp ↔ ISO-8601 &amp; Timezone Converter — DevKit Foundry" />
+  <meta name="twitter:description" content="Convert epoch seconds/milliseconds to ISO-8601 in UTC, Beijing (UTC+8) and your local timezone — instantly, in your browser." />
+</head>
+<body>
+  <header id="site-header" class="topbar"></header>
+  <main class="container">
+    <section class="hero">
+      <span class="badge">Data · Time</span>
+      <h1>Unix Epoch ↔ ISO-8601 &amp; Timezone Converter</h1>
+      <p>Paste an epoch timestamp (seconds or milliseconds) or an ISO-8601 date. Get UTC, Beijing (UTC+8) and local renderings with offsets, weekday and relative time — all computed in your browser.</p>
+    </section>
+
+    <section class="panel">
+      <label class="label" for="ts-input">Timestamp or ISO-8601 date (e.g. 1700000000, 1700000000000, 2024-05-01T12:00:00Z)</label>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <input id="ts-input" class="input mono" style="flex:1;min-width:240px;font-size:16px" value="1700000000" spellcheck="false" autocomplete="off" />
+        <button id="btn-now" class="btn" type="button">Now</button>
+        <button id="btn-copy-all" class="btn btn-primary" type="button">Copy all</button>
+      </div>
+      <div class="chip-row" style="margin-top:12px" id="presets"></div>
+      <div id="ts-status" aria-live="polite" style="margin-top:14px;font-size:13.5px"></div>
+      <div id="results" class="stat-grid"></div>
+    </section>
+
+    <section class="panel">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+        <div>
+          <div class="stat-label">Live now · Unix seconds</div>
+          <div class="stat-value mono" id="live-epoch">—</div>
+        </div>
+        <button id="btn-copy-live" class="btn" type="button">Copy current epoch</button>
+      </div>
+      <div class="stat-grid" id="live-grid"></div>
+    </section>
+
+    <section id="affiliate-slot" class="affiliate-slot" data-tags="timestamp,time,dev,api"></section>
+
+    <section class="faq">
+      <details open>
+        <summary>How does the tool decide between seconds and milliseconds?</summary>
+        <p>Numeric input below 100,000,000,000 is read as epoch seconds, anything larger as milliseconds (that threshold keeps seconds valid until the year 5138). Append an explicit unit — <span class="mono">1700000000s</span> or <span class="mono">1700000000000ms</span> — to override the guess. ISO-8601 dates and RFC 2822 strings are parsed directly.</p>
+      </details>
+      <details>
+        <summary>Are my timestamps uploaded anywhere?</summary>
+        <p>No. Every conversion runs locally with the browser's <span class="mono">Date</span> and <span class="mono">Intl</span> APIs, so nothing leaves your device. Beijing time uses the <span class="mono">Asia/Shanghai</span> zone; dates typed without an offset are interpreted in your local timezone and labelled as such.</p>
+      </details>
+    </section>
+  </main>
+  <footer id="site-footer"></footer>
+
+  <script>
+    (function () {
+      "use strict";
+
+      var LOCAL_TZ = (function () {
+        try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch (_) { return ""; }
+      })();
+
+      var WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+      var input = document.getElementById("ts-input");
+      var statusEl = document.getElementById("ts-status");
+      var resultsEl = document.getElementById("results");
+      var presetsEl = document.getElementById("presets");
+      var summary = "";
+
+      function pad(n) { return String(n).padStart(2, "0"); }
+      function esc(s) {
+        return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+      }
+
+      function utcParts(d) {
+        return {
+          year: String(d.getUTCFullYear()).padStart(4, "0"),
+          month: pad(d.getUTCMonth() + 1),
+          day: pad(d.getUTCDate()),
+          hour: pad(d.getUTCHours()),
+          minute: pad(d.getUTCMinutes()),
+          second: pad(d.getUTCSeconds())
+        };
+      }
+
+      function intlParts(d, tz) {
+        try {
+          var dtf = new Intl.DateTimeFormat("en-US", {
+            timeZone: tz || undefined,
+            year: "numeric", month: "2-digit", day: "2-digit",
+            hour: "2-digit", minute: "2-digit", second: "2-digit",
+            hourCycle: "h23"
+          });
+          var out = {};
+          dtf.formatToParts(d).forEach(function (p) { if (p.type !== "literal") out[p.type] = p.value; });
+          return out.year ? out : null;
+        } catch (_) { return null; }
+      }
+
+      function zoneInfo(d, tz, fallbackOffset) {
+        var p = intlParts(d, tz);
+        if (p) {
+          var hh = parseInt(p.hour, 10);
+          var dayShift = hh === 24 ? 1 : 0;
+          if (dayShift) hh = 0;
+          var asUTC = Date.UTC(+p.year, +p.month - 1, +p.day + dayShift, hh, +p.minute, +p.second);
+          var base = Math.floor(d.getTime() / 1000) * 1000;
+          return { parts: p, offset: Math.round((asUTC - base) / 60000) };
+        }
+        var off = fallbackOffset == null ? -d.getTimezoneOffset() : fallbackOffset;
+        var shifted = new Date(d.getTime() + off * 60000);
+        return { parts: utcParts(shifted), offset: off };
+      }
+
+      function offLabel(mins) {
+        var sign = mins < 0 ? "-" : "+";
+        var a = Math.abs(mins);
+        return sign + pad(Math.floor(a / 60)) + ":" + pad(a % 60);
+      }
+
+      function stamp(p) {
+        return p.year + "-" + p.month + "-" + p.day + " " + p.hour + ":" + p.minute + ":" + p.second;
+      }
+
+      function isoIn(p, off) {
+        return p.year + "-" + p.month + "-" + p.day + "T" + p.hour + ":" + p.minute + ":" + p.second + offLabel(off);
+      }
+
+      function relative(ms) {
+        var diff = ms - Date.now();
+        var abs = Math.abs(diff);
+        if (abs < 1000) return "just now";
+        var units = [
+          [31536000000, "year"], [2592000000, "month"], [604800000, "week"],
+          [86400000, "day"], [3600000, "hour"], [60000, "minute"], [1000, "second"]
+        ];
+        for (var i = 0; i < units.length; i++) {
+          var size = units[i][0], name = units[i][1];
+          if (abs >= size) {
+            var v = Math.round(abs / size);
+            var word = v + " " + name + (v === 1 ? "" : "s");
+            return diff < 0 ? word + " ago" : "in " + word;
+          }
+        }
+        return "just now";
+      }
+
+      function buildDate(y, mo, d, h, mi, s, ms, utc) {
+        var dt = utc ? new Date(Date.UTC(y, mo - 1, d, h, mi, s, ms)) : new Date(y, mo - 1, d, h, mi, s, ms);
+        if (isNaN(dt.getTime())) return null;
+        var gy = utc ? dt.getUTCFullYear() : dt.getFullYear();
+        var gm = (utc ? dt.getUTCMonth() : dt.getMonth()) + 1;
+        var gd = utc ? dt.getUTCDate() : dt.getDate();
+        var gh = utc ? dt.getUTCHours() : dt.getHours();
+        if (gy !== y || gm !== mo || gd !== d || gh !== h) return null;
+        return dt;
+      }
+
+      function parseInput(raw) {
+        var s = String(raw).trim();
+        if (!s) return { error: "Enter a Unix timestamp or an ISO-8601 date." };
+
+        var num = s.match(/^([+-]?\d+(?:\.\d+)?)\s*(ms|msec|millis|milliseconds?|s|sec|secs|seconds?)?$/i);
+        if (num) {
+          var n = parseFloat(num[1]);
+          if (!isFinite(n)) return { error: "That is not a finite number." };
+          var unit = (num[2] || "").toLowerCase();
+          var ms, kind;
+          if (unit.charAt(0) === "m") { ms = n; kind = "Unix milliseconds (unit given)"; }
+          else if (unit.charAt(0) === "s") { ms = n * 1000; kind = "Unix seconds (unit given)"; }
+          else if (Math.abs(n) >= 1e11) { ms = n; kind = "Unix milliseconds (auto-detected)"; }
+          else { ms = n * 1000; kind = "Unix seconds (auto-detected)"; }
+          var d1 = new Date(ms);
+          if (isNaN(d1.getTime())) return { error: "Timestamp is outside the supported range (±8.64e15 ms)." };
+          return { date: d1, kind: kind };
+        }
+
+        var m = s.match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,9}))?)?)?$/);
+        if (m) {
+          var y = +m[1], mo = +m[2], da = +m[3];
+          var h = m[4] === undefined ? 0 : +m[4];
+          var mi = m[5] === undefined ? 0 : +m[5];
+          var se = m[6] === undefined ? 0 : +m[6];
+          var frac = m[7] ? Math.round(parseFloat("0." + m[7]) * 1000) : 0;
+          var dateOnly = m[4] === undefined;
+          var dt = buildDate(y, mo, da, h, mi, se, frac, dateOnly);
+          if (!dt) return { error: "Invalid calendar date or time — check the month, day and hour values." };
+          return {
+            date: dt,
+            kind: dateOnly ? "ISO-8601 date (read as 00:00 UTC)" : "ISO-8601 local date-time (no offset given → your local timezone)"
+          };
+        }
+
+        var parsed = Date.parse(s);
+        if (!isNaN(parsed)) return { date: new Date(parsed), kind: "ISO-8601 / RFC 2822 with explicit offset" };
+
+        return { error: "Unrecognised format. Try 1700000000, 1700000000000, 2024-05-01T12:00:00Z or 2024-05-01 20:00:00." };
+      }
+
+      function render() {
+        var res = parseInput(input.value);
+        if (res.error) {
+          statusEl.innerHTML = '<span class="status-err">' + esc(res.error) + "</span>";
+          resultsEl.innerHTML = "";
+          summary = "";
+          return;
+        }
+
+        var d = res.date;
+        var ms = d.getTime();
+        var u = utcParts(d);
+        var bj = zoneInfo(d, "Asia/Shanghai", 480);
+        var lo = zoneInfo(d, LOCAL_TZ, -d.getTimezoneOffset());
+        var secs = ms % 1000 === 0 ? String(ms / 1000) : (ms / 1000).toFixed(3);
+        var localName = LOCAL_TZ || "browser local";
+
+        var rows = [
+          ["Unix seconds", secs],
+          ["Unix milliseconds", String(ms)],
+          ["ISO 8601 (UTC)", d.toISOString()],
+          ["UTC", stamp(u) + " UTC"],
+          ["Beijing (UTC+8)", stamp(bj.parts) + " (" + offLabel(bj.offset) + ")"],
+          ["Beijing ISO 8601", isoIn(bj.parts, bj.offset)],
+          ["Local time (" + localName + ")", stamp(lo.parts) + " (" + offLabel(lo.offset) + ")"],
+          ["Local ISO 8601", isoIn(lo.parts, lo.offset)],
+          ["Relative to now", relative(ms)],
+          ["Weekday (UTC)", WEEKDAYS[d.getUTCDay()]]
+        ];
+
+        resultsEl.innerHTML = rows.map(function (row) {
+          return '<div class="stat">' +
+            '<div class="stat-label">' + esc(row[0]) + "</div>" +
+            '<div class="mono" style="font-size:14px;font-weight:600;word-break:break-all">' + esc(row[1]) + "</div>" +
+            '<button class="chip" type="button" data-copy="' + esc(row[1]) + '" style="margin-top:10px;min-height:26px;font-size:11.5px">Copy</button>' +
+            "</div>";
+        }).join("");
+
+        summary = rows.map(function (row) { return row[0] + ": " + row[1]; }).join("\n");
+        statusEl.innerHTML = '<span class="status-ok">Parsed</span> <span style="color:var(--text-2)">' + esc(res.kind) + "</span>";
+      }
+
+      var PRESETS = [
+        { label: "Now", value: function () { return String(Math.floor(Date.now() / 1000)); } },
+        { label: "Epoch 0", value: "0" },
+        { label: "Y2K 946684800", value: "946684800" },
+        { label: "Y2038 2147483647", value: "2147483647" },
+        { label: "Millis 1714564800000", value: "1714564800000" },
+        { label: "1 hour ago", value: function () { return String(Math.floor(Date.now() / 1000) - 3600); } },
+        { label: "ISO …T12:00:00Z", value: "2024-05-01T12:00:00Z" },
+        { label: "Local 2024-05-01 20:00", value: "2024-05-01 20:00:00" }
+      ];
+
+      presetsEl.innerHTML = PRESETS.map(function (p, i) {
+        return '<button class="chip" type="button" data-idx="' + i + '">' + esc(p.label) + "</button>";
+      }).join("");
+
+      presetsEl.addEventListener("click", function (e) {
+        var btn = e.target.closest("button[data-idx]");
+        if (!btn) return;
+        var p = PRESETS[Number(btn.dataset.idx)];
+        input.value = typeof p.value === "function" ? p.value() : p.value;
+        render();
+      });
+
+      resultsEl.addEventListener("click", function (e) {
+        var btn = e.target.closest("button[data-copy]");
+        if (btn) window.DFCopy(btn.dataset.copy, btn);
+      });
+
+      document.getElementById("btn-now").addEventListener("click", function () {
+        input.value = String(Math.floor(Date.now() / 1000));
+        render();
+      });
+
+      document.getElementById("btn-copy-all").addEventListener("click", function (e) {
+        if (summary) window.DFCopy(summary, e.currentTarget);
+      });
+
+      document.getElementById("btn-copy-live").addEventListener("click", function (e) {
+        window.DFCopy(String(Math.floor(Date.now() / 1000)), e.currentTarget);
+      });
+
+      var liveEpoch = document.getElementById("live-epoch");
+      var liveGrid = document.getElementById("live-grid");
+      var LIVE_LABELS = ["Unix milliseconds", "UTC", "Beijing (UTC+8)", "Local time"];
+
+      liveGrid.innerHTML = LIVE_LABELS.map(function (label, i) {
+        return '<div class="stat"><div class="stat-label">' + esc(label) + "</div>" +
+          '<div class="mono" id="live-' + i + '" style="font-size:13.5px;font-weight:600;word-break:break-all">—</div></div>';
+      }).join("");
+
+      var liveCells = LIVE_LABELS.map(function (_, i) { return document.getElementById("live-" + i); });
+
+      function tick() {
+        var now = new Date();
+        var bj = zoneInfo(now, "Asia/Shanghai", 480);
+        var lo = zoneInfo(now, LOCAL_TZ, -now.getTimezoneOffset());
+        liveEpoch.textContent = String(Math.floor(now.getTime() / 1000));
+        liveCells[0].textContent = String(now.getTime());
+        liveCells[1].textContent = stamp(utcParts(now)) + " UTC";
+        liveCells[2].textContent = stamp(bj.parts) + " (" + offLabel(bj.offset) + ")";
+        liveCells[3].textContent = stamp(lo.parts) + " (" + offLabel(lo.offset) + ")";
+      }
+
+      input.addEventListener("input", render);
+      render();
+      tick();
+      setInterval(tick, 1000);
+    })();
+  </script>
+</body>
+</html>

@@ -235,6 +235,20 @@
         "dev"
       ],
       "createdAt": "2026-11-29"
+    },
+    {
+      "slug": "json-schema-to-typescript-zod",
+      "title": "JSON Sample to TypeScript Interface & Zod Schema Generator",
+      "description": "Paste any JSON payload and generate strict TypeScript interfaces, Zod validation schemas, and JSON Schema offline.",
+      "category": "Data",
+      "tags": [
+        "json",
+        "typescript",
+        "zod",
+        "dev",
+        "api"
+      ],
+      "createdAt": "2026-11-29"
     }
   ]
 }

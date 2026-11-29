@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>JSON Sample to TypeScript Interface &amp; Zod Schema Generator — DevKit Foundry</title>
+  <meta name="description" content="Paste any JSON payload and generate strict TypeScript interfaces, Zod validation schemas, and JSON Schema offline." />
+  <link rel="stylesheet" href="../assets/style.css" />
+  <script defer src="../assets/shared.js"></script>
+  <link rel="canonical" href="https://tools.robinapi.top/tools/json-schema-to-typescript-zod.html" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="DevKit Foundry" />
+  <meta property="og:title" content="JSON Sample to TypeScript Interface &amp; Zod Schema Generator — DevKit Foundry" />
+  <meta property="og:description" content="Paste any JSON payload and generate strict TypeScript interfaces, Zod validation schemas, and JSON Schema offline." />
+  <meta property="og:url" content="https://tools.robinapi.top/tools/json-schema-to-typescript-zod.html" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="JSON Sample to TypeScript Interface &amp; Zod Schema Generator — DevKit Foundry" />
+  <meta name="twitter:description" content="Paste any JSON payload and generate strict TypeScript interfaces, Zod validation schemas, and JSON Schema offline." />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "JSON Sample to TypeScript Interface & Zod Schema Generator",
+    "applicationCategory": "DeveloperApplication",
+    "operatingSystem": "Any",
+    "description": "Paste any JSON payload and generate strict TypeScript interfaces, Zod validation schemas, and JSON Schema offline.",
+    "url": "https://tools.robinapi.top/tools/json-schema-to-typescript-zod.html",
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+  }
+  </script>
+</head>
+<body>
+  <header id="site-header" class="topbar"></header>
+  <main class="container">
+    <section class="hero">
+      <span class="badge">Data · Type Safety</span>
+      <h1>JSON to TypeScript &amp; Zod</h1>
+      <p>Drop in a real API response and get inferred TypeScript types, a runtime Zod validator, and a JSON Schema draft — all generated locally in your browser.</p>
+    </section>
+
+    <section class="panel">
+      <label class="label" for="json-input">JSON payload</label>
+      <textarea id="json-input" class="input mono" spellcheck="false" rows="14" style="width:100%;resize:vertical;font-size:13px;line-height:1.5;box-sizing:border-box">{
+  "id": "usr_8f21c3",
+  "name": "Ada Lovelace",
+  "email": "ada@example.com",
+  "isActive": true,
+  "age": 36,
+  "roles": ["admin", "editor"],
+  "profile": {
+    "avatarUrl": "https://cdn.example.com/ada.png",
+    "bio": null,
+    "social": { "twitter": "@ada", "github": null }
+  },
+  "orders": [
+    { "id": 1001, "total": 49.99, "currency": "USD", "shipped": true, "deliveredAt": null },
+    { "id": 1002, "total": 12.5, "currency": "EUR", "shipped": false }
+  ],
+  "tags": [],
+  "lastLoginAt": "2024-05-01T10:22:31Z"
+}</textarea>
+
+      <div class="chip-row" style="margin-top:14px">
+        <label class="chip" style="cursor:default">
+          Root name
+          <input id="root-name" class="input mono" value="User" spellcheck="false" style="width:110px;margin-left:8px;font-size:12.5px;padding:2px 6px" />
+        </label>
+        <label class="chip" style="cursor:default">
+          <select id="ts-mode" class="input" style="font-size:12.5px;padding:2px 4px">
+            <option value="interface">interface</option>
+            <option value="type">type</option>
+          </select>
+        </label>
+        <label class="chip" style="cursor:pointer"><input type="checkbox" id="opt-strict" checked /> Strict objects</label>
+        <label class="chip" style="cursor:pointer"><input type="checkbox" id="opt-readonly" /> readonly</label>
+        <button id="btn-sample" class="btn" type="button">Reset sample</button>
+      </div>
+
+      <div id="json-status" style="margin-top:14px;font-size:13.5px"></div>
+      <div id="stats" class="stat-grid" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr));margin-top:12px"></div>
+    </section>
+
+    <section class="panel" style="margin-top:18px">
+      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between">
+        <div class="chip-row" id="tabs">
+          <button class="chip" type="button" data-tab="ts" aria-pressed="true">TypeScript</button>
+          <button class="chip" type="button" data-tab="zod" aria-pressed="false">Zod</button>
+          <button class="chip" type="button" data-tab="js" aria-pressed="false">JSON Schema</button>
+        </div>
+        <button id="btn-copy" class="btn btn-primary" type="button">Copy</button>
+      </div>
+      <pre id="out" class="mono" style="margin:14px 0 0;padding:14px;border-radius:10px;background:rgba(127,127,127,.10);border:1px solid rgba(127,127,127,.22);overflow:auto;max-height:560px;font-size:12.5px;line-height:1.55;white-space:pre;tab-size:2"></pre>
+    </section>
+
+    <section id="affiliate-slot" class="affiliate-slot" data-tags="json,typescript,zod,dev,api"></section>
+
+    <section class="faq">
+      <details open>
+        <summary>How are optional and nullable fields detected?</summary>
+        <p>A property is marked optional (<code>?</code> / <code>.optional()</code>) when it is missing from at least one object inside an array of objects. A JSON <code>null</code> value becomes a null union in TypeScript and <code>.nullable()</code> in Zod, so both shapes validate.</p>
+      </details>
+      <details>
+        <summary>Is my payload uploaded anywhere?</summary>
+        <p>No. Parsing, inference, and code generation all run in your browser with plain JavaScript — nothing leaves the page, so secrets and internal schemas stay local. JSON Schema output follows draft 2020-12.</p>
+      </details>
+    </section>
+  </main>
+  <footer id="site-footer"></footer>
+
+  <script>
+  (function () {
+    "use strict";
+    const $ = id => document.getElementById(id);
+    const SAMPLE = $("json-input").value;
+    const input = $("json-input"), out = $("out"), statusEl = $("json-status"), statsEl = $("stats");
+    let active = "ts";
+    const outputs = { ts: "", zod: "", js: "" };
+    let RO = "";
+
+    /* ---------- inference ---------- */
+    function infer(v) {
+      if (v === null) return { kind: "null" };
+      if (Array.isArray(v)) {
+        let items = null;
+        for (const it of v) items = items ? merge(items, infer(it)) : infer(it);
+        return { kind: "array", items: items || { kind: "unknown" } };
+      }
+      if (typeof v === "object") {
+        const props = new Map();
+        for (const k of Object.keys(v)) props.set(k, { type: infer(v[k]), optional: false });
+        return { kind: "object", props };
+      }
+      if (typeof v === "number") return { kind: "number", integer: Number.isInteger(v) };
+      if (typeof v === "boolean") return { kind: "boolean" };
+      if (typeof v === "string") return { kind: "string" };
+      return { kind: "unknown" };
+    }
+
+    function merge(a, b) {
+      if (!a) return b;
+      if (!b) return a;
+      if (a.kind === b.kind) {
+        if (a.kind === "object") {
+          const props = new Map();
+          const keys = new Set([...a.props.keys(), ...b.props.keys()]);
+          for (const k of keys) {
+            const pa = a.props.get(k), pb = b.props.get(k);
+            if (pa && pb) props.set(k, { type: merge(pa.type, pb.type), optional: pa.optional || pb.optional });
+            else if (pa) props.set(k, { type: pa.type, optional: true });
+            else props.set(k, { type: pb.type, optional: true });
+          }
+          return { kind: "object", props };
+        }
+        if (a.kind === "array") return { kind: "array", items: merge(a.items, b.items) };
+        if (a.kind === "number") return { kind: "number", integer: a.integer && b.integer };
+        return a;
+      }
+      return unionOf([a, b]);
+    }
+
+    function sig(d) {
+      if (d.kind === "array") return "array<" + sig(d.items) + ">";
+      if (d.kind === "object") return "object{" + [...d.props.keys()].sort().join(",") + "}";
+      if (d.kind === "number") return "number";
+      return d.kind;
+    }
+
+    function unionOf(list) {
+      const flat = [];
+      for (const d of list) {
+        if (d.kind === "union") flat.push(...d.of);
+        else flat.push(d);
+      }
+      const outList = [], seen = new Set();
+      for (const d of flat) {
+        const k = sig(d);
+        if (seen.has(k)) continue;
+        seen.add(k);
+        outList.push(d);
+      }
+      return outList.length === 1 ? outList[0] : { kind: "union", of: outList };
+    }
+
+    /* ---------- TypeScript ---------- */
+    const IDENT = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
+    const propKey = k => (IDENT.test(k) ? k : JSON.stringify(k));
+
+    function tsType(d, ind) {
+      switch (d.kind) {
+        case "null": return "null";
+        case "string": return "string";
+        case "number": return "number";
+        case "boolean": return "boolean";
+        case "unknown": return "unknown";
+        case "array": {
+          const inner = tsType(d.items, ind);
+          return (d.items.kind === "union" ? "(" + inner + ")" : inner) + "[]";
+        }
+        case "object": return tsLiteral(d, ind);
+        case "union": return d.of.map(x => tsType(x, ind)).join(" | ");
+      }
+      return "unknown";
+    }
+
+    function tsLiteral(d, ind) {
+      const pad = "  ".repeat(ind + 1), close = "  ".repeat(ind);
+      if (!d.props.size) return "Record<string, unknown>";
+      const lines = [...d.props].map(([k, p]) =>
+        pad + RO + propKey(k) + (p.optional ? "?" : "") + ": " + tsType(p.type, ind + 1) + ";");
+      return "{\n" + lines.join("\n") + "\n" + close + "}";
+    }
+
+    function genTs(root, name) {
+      const mode = $("ts-mode").value;
+      if (root.kind === "object" && root.props.size) {
+        const body = [...root.props].map(([k, p]) =>
+          "  " + RO + propKey(k) + (p.optional ? "?" : "") + ": " + tsType(p.type, 1) + ";").join("\n");
+        return mode === "type"
+          ? "export type " + name + " = {\n" + body + "\n};"
+          : "export interface " + name + " {\n" + body + "\n}";
+      }
+      return "export type " + name + " = " + tsType(root, 0) + ";";
+    }
+
+    /* ---------- Zod ---------- */
+    function zodType(d, ind) {
+      switch (d.kind) {
+        case "string": return "z.string()";
+        case "number": return "z.number()";
+        case "boolean": return "z.boolean()";
+        case "null": return "z.null()";
+        case "unknown": return "z.unknown()";
+        case "array": return "z.array(" + zodType(d.items, ind) + ")";
+        case "object": {
+          const pad = "  ".repeat(ind + 1), close = "  ".repeat(ind);
+          const strict = $("opt-strict").checked ? ".strict()" : "";
+          if (!d.props.size) return "z.object({})" + strict;
+          const entries = [...d.props].map(([k, p]) => {
+            let s = zodType(p.type, ind + 1);
+            if (p.optional) s += ".optional()";
+            return pad + propKey(k) + ": " + s + ",";
+          });
+          return "z.object({\n" + entries.join("\n") + "\n" + close + "})" + strict;
+        }
+        case "union": {
+          const nonNull = d.of.filter(x => x.kind !== "null");
+          const hasNull = nonNull.length !== d.of.length;
+          if (!nonNull.length) return "z.null()";
+          let base = nonNull.length === 1
+            ? zodType(nonNull[0], ind)
+            : "z.union([" + nonNull.map(x => zodType(x, ind)).join(", ") + "])";
+          if (hasNull) base += ".nullable()";
+          return base;
+        }
+      }
+      return "z.unknown()";
+    }
+
+    function genZod(root, name) {
+      return "// Generated by DevKit Foundry \u2014 requires zod v3+\nimport { z } from \"zod\";\n\nexport const " + name + "Schema = " + zodType(root, 0) + ";\n\nexport type " + name + " = z.infer<typeof " + name + "Schema>;\n";
+    }
+
+    /* ---------- JSON Schema ---------- */
+    function jsSchema(d) {
+      switch (d.kind) {
+        case "string": return { type: "string" };
+        case "number": return { type: d.integer ? "integer" : "number" };
+        case "boolean": return { type: "boolean" };
+        case "null": return { type: "null" };
+        case "unknown": return {};
+        case "array": return { type: "array", items: jsSchema(d.items) };
+        case "object": {
+          const props = {}, required = [];
+          for (const [k, p] of d.props) {
+            props[k] = jsSchema(p.type);
+            if (!p.optional) required.push(k);
+          }
+          const o = { type: "object", properties: props, additionalProperties: !$("opt-strict").checked };
+          if (required.length) o.required = required;
+          return o;
+        }
+        case "union": return { anyOf: d.of.map(jsSchema) };
+      }
+      return {};
+    }
+
+    function genJsSchema(root, name) {
+      const body = jsSchema(root);
+      const doc = Object.assign({ $schema: "https://json-schema.org/draft/2020-12/schema", title: name }, body);
+      return JSON.stringify(doc, null, 2);
+    }
+
+    /* ---------- stats & render ---------- */
+    function measure(d, depth, acc) {
+      acc.depth = Math.max(acc.depth, depth);
+      if (d.kind === "object") {
+        acc.fields += d.props.size;
+        for (const p of d.props.values()) measure(p.type, depth + 1, acc);
+      } else if (d.kind === "array") measure(d.items, depth, acc);
+      else if (d.kind === "union") d.of.forEach(x => measure(x, depth, acc));
+    }
+
+    function sanitizeName(s) {
+      let n = String(s || "").replace(/[^A-Za-z0-9_$]/g, " ").trim().split(/\s+/).map(w => w.charAt(0).toUpperCase() + w.slice(1)).join("");
+      if (!n || !/^[A-Za-z_$]/.test(n)) n = "Root" + n;
+      return n;
+    }
+
+    const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+    function paint() {
+      out.textContent = outputs[active] || "";
+      document.querySelectorAll("#tabs button").forEach(b => {
+        const on = b.dataset.tab === active;
+        b.setAttribute("aria-pressed", on ? "true" : "false");
+        b.style.fontWeight = on ? "700" : "";
+      });
+    }
+
+    function clearAll() {
+      outputs.ts = outputs.zod = outputs.js = "";
+      statsEl.innerHTML = "";
+      paint();
+    }
+
+    function generate() {
+      const raw = input.value.trim();
+      if (!raw) {
+        statusEl.innerHTML = '<span class="status-err">Paste a JSON payload to begin.</span>';
+        clearAll();
+        return;
+      }
+      let data;
+      try { data = JSON.parse(raw); }
+      catch (e) {
+        statusEl.innerHTML = '<span class="status-err">Invalid JSON — ' + esc(e.message) + "</span>";
+        clearAll();
+        return;
+      }
+      RO = $("opt-readonly").checked ? "readonly " : "";
+      const name = sanitizeName($("root-name").value);
+      const root = infer(data);
+
+      outputs.ts = genTs(root, name);
+      outputs.zod = genZod(root, name);
+      outputs.js = genJsSchema(root, name);
+
+      const acc = { fields: 0, depth: 0 };
+      measure(root, 1, acc);
+      const bytes = new Blob([outputs.ts + outputs.zod + outputs.js]).size;
+      statusEl.innerHTML = '<span class="status-ok">Valid JSON — inferred types generated.</span>';
+      statsEl.innerHTML = [
+        ["Root shape", root.kind],
+        ["Fields", acc.fields],
+        ["Max depth", acc.depth],
+        ["Output size", (bytes / 1024).toFixed(1) + " KB"]
+      ].map(([l, v]) => '<div class="stat"><div class="stat-label">' + l + '</div><div class="stat-value mono">' + v + "</div></div>").join("");
+      paint();
+    }
+
+    /* ---------- wiring ---------- */
+    let timer;
+    input.addEventListener("input", () => {
+      clearTimeout(timer);
+      timer = setTimeout(generate, 220);
+    });
+    ["root-name", "ts-mode", "opt-strict", "opt-readonly"].forEach(id => {
+      const el = $(id);
+      el.addEventListener("input", generate);
+      el.addEventListener("change", generate);
+    });
+
+    $("tabs").querySelectorAll("button").forEach(b => b.addEventListener("click", () => {
+      active = b.dataset.tab;
+      paint();
+    }));
+
+    $("btn-copy").addEventListener("click", e => {
+      if (!outputs[active]) return;
+      window.DFCopy(outputs[active], e.currentTarget);
+    });
+
+    $("btn-sample").addEventListener("click", () => {
+      input.value = SAMPLE;
+      $("root-name").value = "User";
+      generate();
+    });
+
+    generate();
+  })();
+  </script>
+</body>
+</html>

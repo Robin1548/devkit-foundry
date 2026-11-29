@@ -208,6 +208,19 @@
         "api"
       ],
       "createdAt": "2026-11-29"
+    },
+    {
+      "slug": "evm-address-checksum-validator",
+      "title": "EIP-55 EVM Address Checksum Converter & Batch Validator",
+      "description": "Validate Ethereum, Base, Arbitrum, and Polygon 0x addresses and convert them to EIP-55 mixed-case checksum format offline.",
+      "category": "Web3",
+      "tags": [
+        "web3",
+        "ethereum",
+        "security",
+        "base"
+      ],
+      "createdAt": "2026-11-29"
     }
   ]
 }

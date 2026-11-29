@@ -1,0 +1,368 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>EIP-55 EVM Address Checksum Converter &amp; Batch Validator — DevKit Foundry</title>
+  <meta name="description" content="Validate Ethereum, Base, Arbitrum, and Polygon 0x addresses and convert them to EIP-55 mixed-case checksum format offline." />
+  <link rel="stylesheet" href="../assets/style.css" />
+  <script defer src="../assets/shared.js"></script>
+  <link rel="canonical" href="https://tools.robinapi.top/tools/evm-address-checksum-validator.html" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="DevKit Foundry" />
+  <meta property="og:title" content="EIP-55 EVM Address Checksum Converter &amp; Batch Validator — DevKit Foundry" />
+  <meta property="og:description" content="Validate Ethereum, Base, Arbitrum, and Polygon 0x addresses and convert them to EIP-55 mixed-case checksum format offline." />
+  <meta property="og:url" content="https://tools.robinapi.top/tools/evm-address-checksum-validator.html" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="EIP-55 EVM Address Checksum Converter &amp; Batch Validator" />
+  <meta name="twitter:description" content="Paste any number of 0x addresses to check EIP-55 checksums and get the canonical mixed-case form — 100% in your browser." />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "EIP-55 EVM Address Checksum Converter & Batch Validator",
+    "url": "https://tools.robinapi.top/tools/evm-address-checksum-validator.html",
+    "description": "Validate Ethereum, Base, Arbitrum, and Polygon 0x addresses and convert them to EIP-55 mixed-case checksum format offline.",
+    "applicationCategory": "DeveloperApplication",
+    "operatingSystem": "Any",
+    "browserRequirements": "Requires JavaScript",
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+    "featureList": [
+      "EIP-55 checksum conversion",
+      "Batch address validation",
+      "Detects truncated, non-hex and mistyped addresses",
+      "Fully offline client-side processing"
+    ]
+  }
+  </script>
+</head>
+<body>
+  <header id="site-header" class="topbar"></header>
+
+  <main class="container">
+    <section class="hero">
+      <span class="badge">Web3 · Security</span>
+      <h1>EIP-55 EVM Address Checksum Converter &amp; Batch Validator</h1>
+      <p>Paste one address per line to verify EIP-55 checksums and get the canonical mixed-case form. Works for Ethereum, Base, Arbitrum, Polygon and every other EVM chain — nothing leaves your browser.</p>
+    </section>
+
+    <section class="panel">
+      <label class="label" for="addr-input">Addresses (one per line, or separated by commas)</label>
+      <textarea id="addr-input" class="input mono" rows="7" spellcheck="false" autocomplete="off" style="resize:vertical" placeholder="0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed"></textarea>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">
+        <button id="copy-out" class="btn btn-primary" type="button">Copy checksummed</button>
+        <button id="sample-btn" class="btn" type="button">Load sample</button>
+        <button id="clear-btn" class="btn" type="button">Clear</button>
+      </div>
+
+      <div class="stat-grid">
+        <div class="stat"><div class="stat-label">Addresses</div><div class="stat-value" id="stat-total">0</div></div>
+        <div class="stat"><div class="stat-label">Valid checksum</div><div class="stat-value status-ok" id="stat-valid">0</div></div>
+        <div class="stat"><div class="stat-label">Needs checksum</div><div class="stat-value" id="stat-convert">0</div></div>
+        <div class="stat"><div class="stat-label">Invalid</div><div class="stat-value status-err" id="stat-invalid">0</div></div>
+      </div>
+
+      <p id="summary" class="mono" style="margin:16px 0 0;font-size:13px;color:var(--text-2)"></p>
+
+      <div id="results" style="margin-top:14px;border:1px solid var(--border);border-radius:10px;overflow:auto"></div>
+    </section>
+
+    <section id="affiliate-slot" class="affiliate-slot" data-tags="web3,ethereum,security,base"></section>
+
+    <section class="faq">
+      <h2 style="font-size:18px;margin:0 0 4px">FAQ</h2>
+      <details>
+        <summary>What is an EIP-55 checksum?</summary>
+        <p>EIP-55 encodes a checksum in the letter casing of an address: the keccak-256 hash of the lowercase address decides which hex letters become uppercase. A mixed-case address that does not match its checksum almost always means a typo, so wallets and explorers reject it before funds are sent to a wrong destination.</p>
+      </details>
+      <details>
+        <summary>Are my addresses uploaded anywhere?</summary>
+        <p>No. The keccak-256 hashing and validation run entirely in this page with plain JavaScript, so addresses never leave your device and the tool works offline. Note that an all-lowercase address has no checksum information — it is accepted by the network but cannot be validated, which is why this tool prints the canonical mixed-case version for you to copy.</p>
+      </details>
+    </section>
+  </main>
+
+  <footer id="site-footer"></footer>
+
+<script>
+(function () {
+  "use strict";
+
+  var MASK = (1n << 64n) - 1n;
+  var RC = [
+    1n, 0x8082n, 0x800000000000808an, 0x8000000080008000n, 0x808bn, 0x80000001n,
+    0x8000000080008081n, 0x8000000000008009n, 0x8an, 0x88n, 0x80008009n, 0x8000000an,
+    0x8000808bn, 0x800000000000008bn, 0x8000000000008089n, 0x8000000000008003n,
+    0x8000000000008002n, 0x8000000000000080n, 0x800an, 0x800000008000000an,
+    0x8000000080008081n, 0x8000000000008080n, 0x80000001n, 0x8000000080008008n
+  ];
+  var ROT = [
+    [0, 36, 3, 41, 18],
+    [1, 44, 10, 45, 2],
+    [62, 6, 43, 15, 61],
+    [28, 55, 25, 21, 56],
+    [27, 20, 39, 8, 14]
+  ];
+
+  function rotl(v, n) {
+    if (n === 0) return v;
+    var b = BigInt(n);
+    return ((v << b) | (v >> (64n - b))) & MASK;
+  }
+
+  function permute(A) {
+    for (var round = 0; round < 24; round++) {
+      var C = [], D = [], x, y;
+      for (x = 0; x < 5; x++) C[x] = A[x] ^ A[x + 5] ^ A[x + 10] ^ A[x + 15] ^ A[x + 20];
+      for (x = 0; x < 5; x++) D[x] = C[(x + 4) % 5] ^ rotl(C[(x + 1) % 5], 1);
+      for (x = 0; x < 25; x++) A[x] = (A[x] ^ D[x % 5]) & MASK;
+      var B = new Array(25);
+      for (x = 0; x < 5; x++) {
+        for (y = 0; y < 5; y++) B[y + 5 * ((2 * x + 3 * y) % 5)] = rotl(A[x + 5 * y], ROT[x][y]);
+      }
+      for (x = 0; x < 5; x++) {
+        for (y = 0; y < 5; y++) {
+          A[x + 5 * y] = (B[x + 5 * y] ^ ((~B[((x + 1) % 5) + 5 * y] & MASK) & B[((x + 2) % 5) + 5 * y])) & MASK;
+        }
+      }
+      A[0] = A[0] ^ RC[round];
+    }
+  }
+
+  function keccak256(bytes) {
+    var rate = 136, A = new Array(25), i, j, lane;
+    for (i = 0; i < 25; i++) A[i] = 0n;
+    var buf = Array.prototype.slice.call(bytes);
+    buf.push(0x01);
+    while (buf.length % rate !== 0) buf.push(0x00);
+    buf[buf.length - 1] = buf[buf.length - 1] | 0x80;
+    for (var off = 0; off < buf.length; off += rate) {
+      for (i = 0; i < rate / 8; i++) {
+        lane = 0n;
+        for (j = 7; j >= 0; j--) lane = (lane << 8n) | BigInt(buf[off + i * 8 + j]);
+        A[i] = A[i] ^ lane;
+      }
+      permute(A);
+    }
+    var out = [];
+    for (i = 0; i < 4; i++) {
+      lane = A[i];
+      for (j = 0; j < 8; j++) { out.push(Number(lane & 0xffn)); lane = lane >> 8n; }
+    }
+    return out;
+  }
+
+  function asciiBytes(str) {
+    var out = [];
+    for (var i = 0; i < str.length; i++) out.push(str.charCodeAt(i) & 0xff);
+    return out;
+  }
+
+  function toChecksum(lower40) {
+    var hash = keccak256(asciiBytes(lower40));
+    var out = "";
+    for (var i = 0; i < 40; i++) {
+      var ch = lower40.charAt(i);
+      var nibble = (hash[i >> 1] >> (i % 2 === 0 ? 4 : 0)) & 0x0f;
+      out += nibble >= 8 ? ch.toUpperCase() : ch;
+    }
+    return "0x" + out;
+  }
+
+  function analyze(token) {
+    var raw = String(token).trim();
+    var res = { input: raw, kind: "invalid", status: "Invalid", note: "", checksummed: "" };
+    var body = raw, prefixed = true;
+    if (/^0[xX]/.test(raw)) body = raw.slice(2);
+    else prefixed = false;
+    if (!/^[0-9a-fA-F]*$/.test(body)) {
+      res.status = "Not hexadecimal";
+      res.note = "Contains characters outside 0-9 / a-f.";
+      return res;
+    }
+    if (body.length !== 40) {
+      res.status = "Wrong length";
+      res.note = "Expected 40 hex characters after 0x, got " + body.length + ".";
+      return res;
+    }
+    var lower = body.toLowerCase();
+    var correct = toChecksum(lower);
+    res.checksummed = correct;
+    if (!prefixed) {
+      res.kind = "convert";
+      res.status = "Missing 0x";
+      res.note = "Prefix added.";
+    } else if (body === lower || body === body.toUpperCase()) {
+      res.kind = "convert";
+      res.status = "No checksum";
+      res.note = body === lower ? "All lowercase — checksum generated." : "All uppercase — checksum generated.";
+    } else if ("0x" + body === correct) {
+      res.kind = "valid";
+      res.status = "Valid checksum";
+      res.note = "Matches EIP-55.";
+    } else {
+      res.kind = "invalid";
+      res.status = "Checksum mismatch";
+      res.note = "Likely a typo — do not send funds.";
+    }
+    return res;
+  }
+
+  var SAMPLE = [
+    "0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed",
+    "0xfb6916095ca1df60bb79ce92ce3ea74c37c5d359",
+    "0xdbF03B407c01E7cD3CBea99509d93f8DDDC8C6FB",
+    "0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAeD",
+    "0x27b1fdb04752bbc536007a920d24acb045561c26",
+    "0x52908400098527886E0F7030069857D2E4169EE7"
+  ];
+
+  function boot() {
+    var inputEl = document.getElementById("addr-input");
+    if (!inputEl) return;
+    var resultsEl = document.getElementById("results");
+    var summaryEl = document.getElementById("summary");
+    var copyBtn = document.getElementById("copy-out");
+    var statTotal = document.getElementById("stat-total");
+    var statValid = document.getElementById("stat-valid");
+    var statConvert = document.getElementById("stat-convert");
+    var statInvalid = document.getElementById("stat-invalid");
+    var LIMIT = 500;
+    var outputText = "";
+
+    function cell(text, mono, cls) {
+      var td = document.createElement("td");
+      td.style.padding = "10px 12px";
+      td.style.borderTop = "1px solid var(--border)";
+      td.style.verticalAlign = "middle";
+      if (mono) {
+        td.className = "mono";
+        td.style.fontSize = "12.5px";
+        td.style.wordBreak = "break-all";
+      }
+      if (cls) td.className = (td.className ? td.className + " " : "") + cls;
+      td.textContent = text;
+      return td;
+    }
+
+    function makeRow(r) {
+      var tr = document.createElement("tr");
+      var statusTd = cell(r.status, false, r.kind === "valid" ? "status-ok" : (r.kind === "invalid" ? "status-err" : ""));
+      statusTd.style.whiteSpace = "nowrap";
+      statusTd.style.fontWeight = "600";
+      statusTd.title = r.note;
+      tr.appendChild(statusTd);
+      tr.appendChild(cell(r.input, true));
+      tr.appendChild(cell(r.checksummed || "—", true, r.kind === "invalid" ? "" : "status-ok"));
+      var td = document.createElement("td");
+      td.style.padding = "8px 12px";
+      td.style.borderTop = "1px solid var(--border)";
+      td.style.textAlign = "right";
+      if (r.checksummed) {
+        var btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "btn";
+        btn.style.minHeight = "28px";
+        btn.style.fontSize = "12px";
+        btn.style.padding = "0 10px";
+        btn.textContent = "Copy";
+        btn.addEventListener("click", function () { window.DFCopy(r.checksummed, btn); });
+        td.appendChild(btn);
+      }
+      tr.appendChild(td);
+      return tr;
+    }
+
+    function render() {
+      var tokens = inputEl.value.split(/[\s,;]+/).filter(function (t) { return t.length > 0; });
+      var truncated = tokens.length > LIMIT;
+      if (truncated) tokens = tokens.slice(0, LIMIT);
+      var valid = 0, convert = 0, invalid = 0, lines = [];
+      resultsEl.textContent = "";
+      var table = document.createElement("table");
+      table.style.width = "100%";
+      table.style.borderCollapse = "collapse";
+      table.style.fontSize = "13px";
+      var thead = document.createElement("thead");
+      var htr = document.createElement("tr");
+      ["Status", "Input", "EIP-55 checksummed", ""].forEach(function (label) {
+        var th = document.createElement("th");
+        th.textContent = label;
+        th.style.textAlign = label === "" ? "right" : "left";
+        th.style.padding = "10px 12px";
+        th.style.fontSize = "11px";
+        th.style.textTransform = "uppercase";
+        th.style.letterSpacing = "0.06em";
+        th.style.color = "var(--text-2)";
+        th.style.fontWeight = "600";
+        htr.appendChild(th);
+      });
+      thead.appendChild(htr);
+      table.appendChild(thead);
+      var tbody = document.createElement("tbody");
+      if (!tokens.length) {
+        var tr = document.createElement("tr");
+        var td = cell("Paste one or more 0x addresses to see results.", false);
+        td.colSpan = 4;
+        td.style.color = "var(--text-2)";
+        tr.appendChild(td);
+        tbody.appendChild(tr);
+      }
+      tokens.forEach(function (token) {
+        var r = analyze(token);
+        if (r.kind === "valid") valid++;
+        else if (r.kind === "convert") convert++;
+        else invalid++;
+        if (r.checksummed) lines.push(r.checksummed);
+        tbody.appendChild(makeRow(r));
+      });
+      table.appendChild(tbody);
+      resultsEl.appendChild(table);
+      outputText = lines.join("\n");
+      statTotal.textContent = String(tokens.length);
+      statValid.textContent = String(valid);
+      statConvert.textContent = String(convert);
+      statInvalid.textContent = String(invalid);
+      if (!tokens.length) {
+        summaryEl.textContent = "Waiting for input — nothing is sent anywhere, hashing happens locally.";
+      } else {
+        var msg = tokens.length + (tokens.length === 1 ? " address" : " addresses") + " checked · " +
+          valid + " valid · " + convert + " converted · " + invalid + " invalid";
+        if (truncated) msg += " · showing first " + LIMIT;
+        summaryEl.textContent = msg;
+      }
+    }
+
+    inputEl.value = SAMPLE.join("\n");
+    inputEl.addEventListener("input", render);
+    document.getElementById("sample-btn").addEventListener("click", function () {
+      inputEl.value = SAMPLE.join("\n");
+      render();
+    });
+    document.getElementById("clear-btn").addEventListener("click", function () {
+      inputEl.value = "";
+      render();
+      inputEl.focus();
+    });
+    copyBtn.addEventListener("click", function () {
+      if (!outputText) {
+        summaryEl.textContent = "Nothing to copy yet — add at least one address.";
+        return;
+      }
+      window.DFCopy(outputText, copyBtn);
+    });
+    render();
+  }
+
+  if (typeof document !== "undefined") {
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
+    else boot();
+  }
+
+  if (typeof window !== "undefined") {
+    window.EVM55 = { keccak256: keccak256, toChecksum: toChecksum, analyze: analyze };
+  }
+})();
+</script>
+</body>
+</html>

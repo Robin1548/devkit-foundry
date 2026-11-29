@@ -87,6 +87,19 @@
         "token"
       ],
       "createdAt": "2026-11-29"
+    },
+    {
+      "slug": "base64-url-hex-encoder",
+      "title": "Base64, Base64URL, Hex & URL-Safe Encoder/Decoder",
+      "description": "Encode and decode UTF-8 text or binary files between Base64, Base64URL, Hex, and URI encoding with zero uploads.",
+      "category": "Data",
+      "tags": [
+        "base64",
+        "encoding",
+        "hex",
+        "dev"
+      ],
+      "createdAt": "2026-11-29"
     }
   ]
 }

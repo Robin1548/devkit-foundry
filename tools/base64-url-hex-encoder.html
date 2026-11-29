@@ -1,0 +1,686 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Base64, Base64URL, Hex &amp; URL-Safe Encoder/Decoder — DevKit Foundry</title>
+  <meta name="description" content="Encode and decode UTF-8 text or binary files between Base64, Base64URL, Hex, and URI encoding with zero uploads." />
+  <link rel="stylesheet" href="../assets/style.css" />
+  <script defer src="../assets/shared.js"></script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "Base64, Base64URL, Hex & URL-Safe Encoder/Decoder",
+    "description": "Encode and decode UTF-8 text or binary files between Base64, Base64URL, Hex, and URI encoding with zero uploads.",
+    "applicationCategory": "DeveloperApplication",
+    "operatingSystem": "Any",
+    "browserRequirements": "Requires JavaScript",
+    "isAccessibleForFree": true,
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+  }
+  </script>
+  <style>
+    .seg {
+      display: inline-flex;
+      gap: 3px;
+      padding: 3px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+    }
+    .seg button {
+      border: 0;
+      background: transparent;
+      color: var(--text-2);
+      font: inherit;
+      font-size: 12.5px;
+      font-weight: 500;
+      padding: 6px 16px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background 0.16s var(--ease), color 0.16s var(--ease);
+    }
+    .seg button:hover { color: var(--text); }
+    .seg button.active { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+    .seg button:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .hint { font-size: 12px; color: var(--text-3); }
+
+    .result-grid { display: grid; gap: 12px; }
+    .result-card {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+    }
+    .result-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+    .result-head .btn { min-height: 28px; padding: 0 11px; font-size: 12px; }
+    .result-head .label { margin: 0; color: var(--text); font-weight: 500; font-size: 13px; }
+    .result-area {
+      font-size: 12.5px;
+      line-height: 1.55;
+      min-height: 66px;
+      resize: vertical;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+    .result-note { margin-top: 6px; font-size: 11.5px; color: var(--text-3); }
+    .status-warn { color: var(--warn); }
+    #status { margin-top: 16px; font-size: 13.5px; min-height: 20px; }
+    #file-input { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
+    .panel h2 { margin: 0; font-size: 16px; letter-spacing: -0.015em; }
+    .stats-tight .stat { padding: 11px 14px; }
+    .stats-tight .stat-value { font-size: 17px; }
+  </style>
+</head>
+<body>
+  <header id="site-header" class="topbar"></header>
+  <main class="container">
+    <section class="hero">
+      <span class="badge">Data · Encoding</span>
+      <h1>Base64, Base64URL, Hex &amp; URL-Safe Encoder/Decoder</h1>
+      <p>Convert UTF-8 text or binary files between Base64, Base64URL, Hex and URI percent-encoding. Everything runs locally in your browser — nothing is uploaded.</p>
+    </section>
+
+    <section class="panel">
+      <div class="row" style="margin-top:0;justify-content:space-between">
+        <div class="seg" role="group" aria-label="Conversion direction">
+          <button type="button" data-mode="encode" class="active" aria-pressed="true">Encode</button>
+          <button type="button" data-mode="decode" aria-pressed="false">Decode</button>
+        </div>
+        <div class="chip-row" id="presets" aria-label="Sample inputs"></div>
+      </div>
+
+      <div id="encode-pane" style="margin-top:16px">
+        <label class="label" for="text-input">Plain UTF-8 text</label>
+        <textarea id="text-input" class="input mono" rows="5" spellcheck="false" autocomplete="off" placeholder="Type or paste text to encode…"></textarea>
+        <div class="row">
+          <label class="btn" for="file-input">Load binary file</label>
+          <input id="file-input" type="file" />
+          <button id="file-clear" class="btn" type="button" hidden>Remove file</button>
+          <span id="file-note" class="hint">Optional: encode any file (images, PDFs, zips) straight from disk.</span>
+        </div>
+      </div>
+
+      <div id="decode-pane" style="margin-top:16px" hidden>
+        <div class="row" style="margin-top:0;justify-content:space-between">
+          <label class="label" for="encoded-input" style="margin:0">Encoded input</label>
+          <label class="hint" for="src-format" style="display:inline-flex;align-items:center;gap:6px">
+            Format
+            <select id="src-format" class="input" style="width:auto;min-height:32px;padding:4px 8px;font-size:12.5px">
+              <option value="auto" selected>Auto-detect</option>
+              <option value="base64">Base64</option>
+              <option value="base64url">Base64URL</option>
+              <option value="hex">Hex</option>
+              <option value="uri">URI / percent</option>
+            </select>
+          </label>
+        </div>
+        <textarea id="encoded-input" class="input mono" rows="5" spellcheck="false" autocomplete="off" placeholder="Paste Base64, Base64URL, Hex or URI-encoded data…" aria-describedby="decode-help"></textarea>
+        <div class="row">
+          <span class="hint" id="decode-help">Auto-detect prefers URI when a <code>%XX</code> sequence is present, then Hex, then Base64. Whitespace, line breaks, <code>data:</code> URLs and <code>0x</code> prefixes are tolerated.</span>
+        </div>
+      </div>
+
+      <div id="status" role="status" aria-live="polite"></div>
+      <div id="stats" class="stat-grid stats-tight"></div>
+    </section>
+
+    <section class="panel">
+      <div class="row" style="margin-top:0;justify-content:space-between;align-items:flex-start">
+        <div>
+          <h2>Output</h2>
+          <p class="hint" style="margin:4px 0 0">Every representation below is derived from the same bytes. Copy any of them.</p>
+        </div>
+        <button id="download-btn" class="btn" type="button">Download bytes</button>
+      </div>
+      <div id="results" class="result-grid" style="margin-top:14px"></div>
+    </section>
+
+    <section id="affiliate-slot" class="affiliate-slot" data-tags="base64,encoding,hex,dev"></section>
+
+    <section class="faq">
+      <details open>
+        <summary>Is my text or file uploaded to a server?</summary>
+        <p>No. Encoding and decoding use only browser APIs (<code>TextEncoder</code>, <code>btoa</code>/<code>atob</code>, <code>File.arrayBuffer</code>). The page makes no network requests with your data, so it works offline and is safe for secrets, keys and internal payloads.</p>
+      </details>
+      <details>
+        <summary>What is the difference between Base64 and Base64URL?</summary>
+        <p>Base64URL is the URL- and filename-safe alphabet: <code>+</code> becomes <code>-</code>, <code>/</code> becomes <code>_</code>, and trailing <code>=</code> padding is dropped. The decoder here accepts either alphabet, padded or unpadded, so JWT segments and standard Base64 both decode correctly.</p>
+      </details>
+    </section>
+  </main>
+  <footer id="site-footer"></footer>
+
+  <script>
+    (function () {
+      "use strict";
+
+      /* ------------------------------------------------------------------ *
+       * Constants & helpers
+       * ------------------------------------------------------------------ */
+      const SAMPLE_TEXT = "DevKit Foundry — 100% client-side, zero uploads. ✅\nEncode UTF-8 text or binary files between Base64, Base64URL, Hex and URI.";
+      const UNICODE_SAMPLE = "Grüße, 世界! 🚀 — UTF-8 round-trip ✅";
+      const DISPLAY_LIMIT = 20000;
+
+      const textEl = document.getElementById("text-input");
+      const encodedEl = document.getElementById("encoded-input");
+      const formatEl = document.getElementById("src-format");
+      const encodePane = document.getElementById("encode-pane");
+      const decodePane = document.getElementById("decode-pane");
+      const presetsEl = document.getElementById("presets");
+      const statusEl = document.getElementById("status");
+      const statsEl = document.getElementById("stats");
+      const resultsEl = document.getElementById("results");
+      const fileInput = document.getElementById("file-input");
+      const fileNote = document.getElementById("file-note");
+      const fileClear = document.getElementById("file-clear");
+      const downloadBtn = document.getElementById("download-btn");
+
+      const encoder = new TextEncoder();
+
+      const state = {
+        mode: "encode",
+        fileBytes: null,
+        fileName: "",
+        lastBytes: null,
+        lastValid: true
+      };
+
+      function bytesToBase64(bytes) {
+        let binary = "";
+        const CHUNK = 0x8000;
+        for (let i = 0; i < bytes.length; i += CHUNK) {
+          binary += String.fromCharCode.apply(null, bytes.subarray(i, i + CHUNK));
+        }
+        return btoa(binary);
+      }
+
+      function base64ToBytes(input) {
+        const compact = String(input).replace(/\s+/g, "");
+        if (!compact) return new Uint8Array(0);
+        if (!/^[A-Za-z0-9+/=_-]+$/.test(compact)) {
+          throw new Error("Invalid Base64: found characters outside the Base64/Base64URL alphabet.");
+        }
+        const core = compact.replace(/=+$/, "");
+        const normalised = core.replace(/-/g, "+").replace(/_/g, "/");
+        if (normalised.length % 4 === 1) {
+          throw new Error("Invalid Base64: truncated or over-padded data — this character count cannot form whole bytes.");
+        }
+        const padded = normalised + "=".repeat((4 - (normalised.length % 4)) % 4);
+        let binary;
+        try {
+          binary = atob(padded);
+        } catch (_) {
+          throw new Error("Invalid Base64: malformed padding or characters.");
+        }
+        const out = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) out[i] = binary.charCodeAt(i);
+        return out;
+      }
+
+      function bytesToHex(bytes) {
+        let out = "";
+        for (let i = 0; i < bytes.length; i++) {
+          out += (bytes[i] < 16 ? "0" : "") + bytes[i].toString(16);
+        }
+        return out;
+      }
+
+      function hexToBytes(input) {
+        const cleaned = String(input)
+          .trim()
+          .replace(/^0x/i, "")
+          .replace(/[\s:_-]/g, "");
+        if (!cleaned) return new Uint8Array(0);
+        if (!/^[0-9a-fA-F]+$/.test(cleaned)) {
+          throw new Error("Invalid Hex: only 0-9 and A-F are allowed.");
+        }
+        if (cleaned.length % 2 !== 0) {
+          throw new Error("Invalid Hex: an even number of digits is required.");
+        }
+        const out = new Uint8Array(cleaned.length / 2);
+        for (let i = 0; i < out.length; i++) {
+          out[i] = parseInt(cleaned.slice(i * 2, i * 2 + 2), 16);
+        }
+        return out;
+      }
+
+      function uriDecode(input) {
+        const value = String(input).trim();
+        try {
+          return decodeURIComponent(value);
+        } catch (_) {
+          throw new Error("Invalid URI encoding: malformed %XX escape sequence.");
+        }
+      }
+
+      function decodeUtf8(bytes) {
+        try {
+          return { ok: true, text: new TextDecoder("utf-8", { fatal: true }).decode(bytes) };
+        } catch (_) {
+          return { ok: false, text: new TextDecoder("utf-8").decode(bytes) };
+        }
+      }
+
+      function formatBytes(n) {
+        return n.toLocaleString() + (n === 1 ? " byte" : " bytes");
+      }
+
+      function base64UrlFromBase64(b64) {
+        return b64.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+      }
+
+      /* ------------------------------------------------------------------ *
+       * Decoding: format detection
+       * ------------------------------------------------------------------ */
+      function detectAndDecode(raw) {
+        const value = String(raw).trim();
+
+        if (/^data:/i.test(value)) {
+          const comma = value.indexOf(",");
+          if (comma === -1) throw new Error("Malformed data URL: missing comma separator.");
+          const meta = value.slice(5, comma);
+          const payload = value.slice(comma + 1);
+          if (/;base64/i.test(meta)) {
+            return { format: "Data URL (base64)", bytes: base64ToBytes(payload) };
+          }
+          const text = uriDecode(payload);
+          return { format: "Data URL (URI-encoded)", bytes: encoder.encode(text) };
+        }
+
+        if (/%[0-9a-fA-F]{2}/.test(value)) {
+          const text = uriDecode(value);
+          return { format: "URI / percent-encoding", bytes: encoder.encode(text) };
+        }
+
+        if (/^0x/i.test(value)) {
+          return { format: "Hex", bytes: hexToBytes(value) };
+        }
+
+        const compact = value.replace(/\s+/g, "");
+        const hexBody = compact.replace(/^0x/i, "").replace(/[:_-]/g, "");
+        if (hexBody && /^[0-9a-fA-F]+$/.test(hexBody) && hexBody.length % 2 === 0) {
+          return { format: "Hex", bytes: hexToBytes(compact) };
+        }
+
+        if (/^[A-Za-z0-9+/=_-]+$/.test(compact)) {
+          const isUrlSafe = /[-_]/.test(compact);
+          return { format: isUrlSafe ? "Base64URL" : "Base64", bytes: base64ToBytes(compact) };
+        }
+
+        throw new Error("Unrecognised input — expected Base64, Base64URL, Hex or URI-encoded text.");
+      }
+
+      function decodeByFormat(format, raw) {
+        const value = String(raw).trim();
+        if (!value) return null;
+        switch (format) {
+          case "base64":
+            return { format: "Base64", bytes: base64ToBytes(value) };
+          case "base64url":
+            return { format: "Base64URL", bytes: base64ToBytes(value) };
+          case "hex":
+            return { format: "Hex", bytes: hexToBytes(value) };
+          case "uri":
+            return { format: "URI / percent-encoding", bytes: encoder.encode(uriDecode(value)) };
+          default:
+            return detectAndDecode(value);
+        }
+      }
+
+      /* ------------------------------------------------------------------ *
+       * Rendering
+       * ------------------------------------------------------------------ */
+      function setStatus(message, kind) {
+        statusEl.textContent = message;
+        statusEl.className = kind === "ok" ? "status-ok"
+          : kind === "err" ? "status-err"
+          : kind === "warn" ? "status-warn"
+          : "hint";
+      }
+
+      function addCard(title, value, note) {
+        const card = document.createElement("div");
+        card.className = "result-card";
+
+        const head = document.createElement("div");
+        head.className = "result-head";
+
+        const label = document.createElement("span");
+        label.className = "label";
+        label.textContent = title;
+
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "btn";
+        btn.textContent = "Copy";
+        btn.addEventListener("click", function () {
+          if (typeof window.DFCopy === "function") {
+            window.DFCopy(value, btn);
+          } else if (navigator.clipboard) {
+            navigator.clipboard.writeText(value).then(function () {
+              const previous = btn.textContent;
+              btn.textContent = "Copied";
+              setTimeout(function () { btn.textContent = previous; }, 1200);
+            }).catch(function () {});
+          }
+        });
+
+        head.appendChild(label);
+        head.appendChild(btn);
+
+        const area = document.createElement("textarea");
+        area.className = "input mono result-area";
+        area.readOnly = true;
+        area.spellcheck = false;
+        area.setAttribute("aria-label", title);
+        area.rows = 3;
+        area.value = value.length > DISPLAY_LIMIT ? value.slice(0, DISPLAY_LIMIT) : value;
+        area.addEventListener("focus", function () {
+          area.select();
+        });
+
+        card.appendChild(head);
+        card.appendChild(area);
+
+        const notes = [];
+        if (note) notes.push(note);
+        if (value.length > DISPLAY_LIMIT) {
+          notes.push(
+            "Showing the first " + DISPLAY_LIMIT.toLocaleString() + " of " +
+            value.length.toLocaleString() + " characters — Copy grabs the full value."
+          );
+        }
+        if (notes.length) {
+          const noteEl = document.createElement("div");
+          noteEl.className = "result-note";
+          noteEl.textContent = notes.join(" ");
+          card.appendChild(noteEl);
+        }
+
+        resultsEl.appendChild(card);
+      }
+
+      function addStat(label, value) {
+        const box = document.createElement("div");
+        box.className = "stat";
+        const l = document.createElement("div");
+        l.className = "stat-label";
+        l.textContent = label;
+        const v = document.createElement("div");
+        v.className = "stat-value";
+        v.textContent = value;
+        box.appendChild(l);
+        box.appendChild(v);
+        statsEl.appendChild(box);
+      }
+
+      function getPayload() {
+        if (state.mode === "encode") {
+          if (state.fileBytes) {
+            const decoded = decodeUtf8(state.fileBytes);
+            return {
+              bytes: state.fileBytes,
+              text: decoded.text,
+              valid: decoded.ok,
+              source: "file",
+              detected: "Binary file"
+            };
+          }
+          const text = textEl.value;
+          if (!text) return null;
+          return {
+            bytes: encoder.encode(text),
+            text: text,
+            valid: true,
+            source: "text",
+            detected: "UTF-8 text"
+          };
+        }
+
+        const raw = encodedEl.value;
+        if (!raw.trim()) return null;
+        const result = decodeByFormat(formatEl.value, raw);
+        if (!result) return null;
+        const decoded = decodeUtf8(result.bytes);
+        return {
+          bytes: result.bytes,
+          text: decoded.text,
+          valid: decoded.ok,
+          source: "encoded",
+          detected: result.format
+        };
+      }
+
+      function render() {
+        resultsEl.innerHTML = "";
+        statsEl.innerHTML = "";
+        downloadBtn.disabled = true;
+
+        let payload;
+        try {
+          payload = getPayload();
+        } catch (err) {
+          state.lastBytes = null;
+          setStatus(err && err.message ? err.message : "Could not decode that input.", "err");
+          return;
+        }
+
+        if (!payload) {
+          state.lastBytes = null;
+          if (state.mode === "encode") {
+            setStatus("Type or paste text above — or load a file — to see live output.", "hint");
+          } else {
+            setStatus("Paste Base64, Base64URL, Hex or URI-encoded data above to decode it.", "hint");
+          }
+          return;
+        }
+
+        const bytes = payload.bytes;
+        state.lastBytes = bytes;
+        state.lastValid = payload.valid;
+        downloadBtn.disabled = false;
+
+        const base64 = bytesToBase64(bytes);
+        const base64url = base64UrlFromBase64(base64);
+        const hex = bytesToHex(bytes);
+        const uri = payload.valid ? encodeURIComponent(payload.text) : "";
+
+        if (state.mode === "encode") {
+          if (payload.source === "file") {
+            setStatus(
+              "Read " + formatBytes(bytes.length) + " from “" + state.fileName + "”" +
+              (payload.valid ? "." : " — binary data, so the UTF-8 text view is lossy."),
+              payload.valid ? "ok" : "warn"
+            );
+          } else {
+            setStatus(
+              "Encoded " + formatBytes(bytes.length) + " of UTF-8 text into four representations.",
+              "ok"
+            );
+          }
+        } else {
+          setStatus(
+            "Detected " + payload.detected + " · decoded " + formatBytes(bytes.length) +
+            (payload.valid ? "." : " · binary data (not valid UTF-8)."),
+            payload.valid ? "ok" : "warn"
+          );
+        }
+
+        addStat("Bytes", bytes.length.toLocaleString());
+        addStat("Characters", Array.from(payload.text).length.toLocaleString());
+        addStat("Base64 length", base64.length.toLocaleString());
+
+        addCard(
+          "UTF-8 text",
+          payload.text,
+          payload.valid
+            ? (payload.text.length ? "" : "Empty payload — zero bytes.")
+            : "Not valid UTF-8: shown with U+FFFD replacement characters. Use the Hex output to inspect the raw bytes."
+        );
+        addCard("Base64", base64, "Standard alphabet with + / and = padding.");
+        addCard("Base64URL", base64url, "URL-safe alphabet (- and _), padding removed.");
+        addCard("Hex", hex, "Lowercase, two digits per byte, no separators.");
+        addCard(
+          "URI component",
+          uri,
+          payload.valid
+            ? "Result of encodeURIComponent — safe inside query strings and path segments."
+            : "Unavailable: these bytes are not valid UTF-8 text."
+        );
+      }
+
+      /* ------------------------------------------------------------------ *
+       * Presets
+       * ------------------------------------------------------------------ */
+      const ENCODE_PRESETS = [
+        { label: "Sample text", text: SAMPLE_TEXT },
+        { label: "Unicode", text: UNICODE_SAMPLE },
+        { label: "JSON", text: '{"tool":"base64-url-hex-encoder","clientSide":true,"uploads":0}' }
+      ];
+
+      const DEMO_BYTES = encoder.encode(UNICODE_SAMPLE);
+      const DEMO_B64 = bytesToBase64(DEMO_BYTES);
+      const DECODE_PRESETS = [
+        { label: "Base64", value: DEMO_B64, format: "base64" },
+        { label: "Base64URL", value: base64UrlFromBase64(DEMO_B64), format: "base64url" },
+        { label: "Hex", value: bytesToHex(DEMO_BYTES), format: "hex" },
+        { label: "URI", value: encodeURIComponent(UNICODE_SAMPLE), format: "uri" }
+      ];
+
+      function renderPresets() {
+        presetsEl.innerHTML = "";
+        const list = state.mode === "encode" ? ENCODE_PRESETS : DECODE_PRESETS;
+        list.forEach(function (preset) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "chip";
+          btn.textContent = preset.label;
+          btn.addEventListener("click", function () {
+            if (state.mode === "encode") {
+              clearFile();
+              textEl.value = preset.text;
+            } else {
+              encodedEl.value = preset.value;
+              formatEl.value = preset.format;
+            }
+            render();
+          });
+          presetsEl.appendChild(btn);
+        });
+      }
+
+      /* ------------------------------------------------------------------ *
+       * Mode switching
+       * ------------------------------------------------------------------ */
+      function setMode(mode) {
+        state.mode = mode;
+        document.querySelectorAll("[data-mode]").forEach(function (btn) {
+          const active = btn.dataset.mode === mode;
+          btn.classList.toggle("active", active);
+          btn.setAttribute("aria-pressed", String(active));
+        });
+        encodePane.hidden = mode !== "encode";
+        decodePane.hidden = mode !== "decode";
+        renderPresets();
+        render();
+      }
+
+      /* ------------------------------------------------------------------ *
+       * File handling
+       * ------------------------------------------------------------------ */
+      function clearFile() {
+        state.fileBytes = null;
+        state.fileName = "";
+        fileInput.value = "";
+        fileClear.hidden = true;
+        fileNote.textContent = "Optional: encode any file (images, PDFs, zips) straight from disk.";
+      }
+
+      fileInput.addEventListener("change", function () {
+        const file = fileInput.files && fileInput.files[0];
+        if (!file) return;
+        if (typeof file.arrayBuffer !== "function") {
+          setStatus("This browser cannot read files locally.", "err");
+          return;
+        }
+        file.arrayBuffer().then(function (buffer) {
+          state.fileBytes = new Uint8Array(buffer);
+          state.fileName = file.name;
+          const decoded = decodeUtf8(state.fileBytes);
+          textEl.value = decoded.ok ? decoded.text : "";
+          fileNote.textContent = file.name + " · " + formatBytes(state.fileBytes.length) +
+            (decoded.ok ? " · loaded locally" : " · binary (not valid UTF-8)");
+          fileClear.hidden = false;
+          render();
+        }).catch(function () {
+          setStatus("Could not read that file.", "err");
+        });
+      });
+
+      fileClear.addEventListener("click", function () {
+        clearFile();
+        render();
+      });
+
+      textEl.addEventListener("input", function () {
+        if (state.fileBytes) clearFile();
+        render();
+      });
+
+      encodedEl.addEventListener("input", render);
+      formatEl.addEventListener("change", render);
+
+      document.querySelectorAll("[data-mode]").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          setMode(btn.dataset.mode);
+        });
+      });
+
+      /* ------------------------------------------------------------------ *
+       * Download
+       * ------------------------------------------------------------------ */
+      downloadBtn.addEventListener("click", function () {
+        const bytes = state.lastBytes;
+        if (!bytes) return;
+        const blob = new Blob([bytes], { type: "application/octet-stream" });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = state.lastValid ? "decoded.txt" : "decoded.bin";
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(function () {
+          URL.revokeObjectURL(url);
+        }, 1000);
+      });
+
+      /* ------------------------------------------------------------------ *
+       * Boot: sensible sample preloaded so output is live on page load
+       * ------------------------------------------------------------------ */
+      textEl.value = SAMPLE_TEXT;
+      encodedEl.value = DEMO_B64;
+      formatEl.value = "auto";
+      renderPresets();
+      render();
+    })();
+  </script>
+</body>
+</html>

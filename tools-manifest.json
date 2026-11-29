@@ -60,6 +60,19 @@
         "json"
       ],
       "createdAt": "2026-11-29"
+    },
+    {
+      "slug": "regex-tester-explainer",
+      "title": "Live JavaScript Regex Tester & Match Extractor",
+      "description": "Test regular expressions in real time with highlighted capture groups, flag toggles, and one-click code snippet export.",
+      "category": "DevOps",
+      "tags": [
+        "regex",
+        "dev",
+        "javascript",
+        "parser"
+      ],
+      "createdAt": "2026-11-29"
     }
   ]
 }

@@ -1,0 +1,813 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Live JavaScript Regex Tester &amp; Match Extractor — DevKit Foundry</title>
+  <meta name="description" content="Test regular expressions in real time with highlighted capture groups, flag toggles, and one-click code snippet export." />
+  <link rel="stylesheet" href="../assets/style.css" />
+  <script defer src="../assets/shared.js"></script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "Live JavaScript Regex Tester & Match Extractor",
+    "description": "Test regular expressions in real time with highlighted capture groups, flag toggles, and one-click code snippet export.",
+    "applicationCategory": "DeveloperApplication",
+    "operatingSystem": "Any",
+    "browserRequirements": "Requires JavaScript. Runs entirely client-side.",
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+  }
+  </script>
+  <style>
+    .rx-pattern {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 4px 6px 4px 12px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      transition: border-color 0.16s var(--ease);
+    }
+    .rx-pattern:focus-within { border-color: var(--border-strong); }
+    .rx-pattern .input {
+      flex: 1;
+      min-width: 180px;
+      padding: 8px 0;
+      border: 0;
+      background: transparent;
+      font-size: 16px;
+    }
+    .rx-pattern .input:focus { outline: none; border: 0; }
+    .rx-delim {
+      color: var(--text-3);
+      font-family: var(--font-mono);
+      font-size: 18px;
+      line-height: 1;
+    }
+    .rx-flags-display {
+      min-width: 46px;
+      padding: 5px 8px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--surface);
+      color: var(--text-2);
+      font-size: 13px;
+      text-align: center;
+    }
+    .rx-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-top: 14px;
+    }
+    .rx-flag {
+      min-height: 32px;
+      padding: 0 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--surface);
+      color: var(--text-2);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      cursor: pointer;
+      transition: all 0.16s var(--ease);
+    }
+    .rx-flag:hover { border-color: var(--border-strong); color: var(--text); }
+    .rx-flag[aria-pressed="true"] {
+      border-color: transparent;
+      background: var(--accent);
+      color: var(--accent-ink);
+    }
+    .rx-flag:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+    .rx-stats { margin-top: 0; }
+    .rx-stats .stat-value { font-size: 20px; }
+    .rx-preview {
+      min-height: 250px;
+      max-height: 340px;
+      overflow: auto;
+      padding: 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface-2);
+      font-size: 13px;
+      line-height: 1.75;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    .rx-preview mark.rx-hit {
+      padding: 1px 0;
+      border-radius: 4px;
+      background: rgba(250, 204, 21, 0.18);
+      box-shadow: 0 0 0 1px rgba(250, 204, 21, 0.45);
+      color: inherit;
+    }
+    .rx-preview mark.rx-empty {
+      display: inline-block;
+      width: 2px;
+      height: 1.15em;
+      padding: 0;
+      background: var(--warn);
+      box-shadow: none;
+      vertical-align: -0.15em;
+    }
+    .rx-g {
+      padding: 1px 0;
+      border-bottom: 2px solid transparent;
+      border-radius: 3px;
+    }
+    .rx-g1 { background: rgba(96, 165, 250, 0.30); border-bottom-color: #60a5fa; }
+    .rx-g2 { background: rgba(244, 114, 182, 0.30); border-bottom-color: #f472b6; }
+    .rx-g3 { background: rgba(52, 211, 153, 0.30); border-bottom-color: #34d399; }
+    .rx-g4 { background: rgba(251, 191, 36, 0.30); border-bottom-color: #fbbf24; }
+    .rx-g5 { background: rgba(167, 139, 250, 0.30); border-bottom-color: #a78bfa; }
+    .rx-g6 { background: rgba(45, 212, 191, 0.30); border-bottom-color: #2dd4bf; }
+    .rx-matches { display: grid; gap: 10px; }
+    .rx-match {
+      padding: 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface-2);
+    }
+    .rx-match-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .rx-meta { color: var(--text-3); font-size: 11.5px; }
+    .rx-match-text {
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--surface);
+      font-size: 13px;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    .rx-group-list {
+      display: grid;
+      gap: 2px;
+      margin-top: 9px;
+    }
+    .rx-group-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 8px;
+      padding: 5px 0;
+      border-top: 1px dashed var(--border);
+      font-size: 12px;
+    }
+    .rx-group-key { min-width: 120px; color: var(--text); font-weight: 600; }
+    .rx-group-val { flex: 1; min-width: 120px; color: var(--text-2); word-break: break-all; }
+    .rx-group-pos { color: var(--text-3); font-size: 11px; }
+    .rx-swatch {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 3px;
+    }
+    .rx-placeholder {
+      padding: 10px;
+      color: var(--text-3);
+      font-size: 13px;
+    }
+    .rx-hint {
+      margin-top: 6px;
+      color: var(--text-3);
+      font-size: 11.5px;
+    }
+    .rx-snippet {
+      margin: 0;
+      padding: 14px;
+      overflow: auto;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 12.5px;
+      line-height: 1.6;
+      white-space: pre;
+    }
+    .rx-panel-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .rx-panel-head h2 { margin: 0; font-size: 16px; letter-spacing: -0.015em; }
+    .rx-panel-head p { margin: 2px 0 0; color: var(--text-2); font-size: 12.5px; }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    @media (max-width: 520px) {
+      .rx-pattern .btn { width: 100%; }
+      .rx-flags-display { min-width: 38px; }
+    }
+  </style>
+</head>
+<body>
+  <header id="site-header" class="topbar"></header>
+  <main class="container">
+    <section class="hero">
+      <span class="badge">DevOps · Regex</span>
+      <h1>Live JavaScript Regex Tester &amp; Match Extractor</h1>
+      <p>Edit a pattern and watch matches, capture groups, and positions update instantly. Everything runs in your browser with native JavaScript RegExp semantics.</p>
+    </section>
+
+    <section class="panel">
+      <label class="label" for="pattern">Regular expression</label>
+      <div class="rx-pattern">
+        <span class="rx-delim" aria-hidden="true">/</span>
+        <input id="pattern" class="input mono" type="text" spellcheck="false" autocomplete="off" autocapitalize="off" value="(?&lt;user>[\w.+-]+)@(?&lt;domain>[\w-]+\.[\w.-]+)" aria-label="Regular expression pattern" />
+        <span class="rx-delim" aria-hidden="true">/</span>
+        <span id="flags-display" class="rx-flags-display mono">g</span>
+        <button id="copy-regex" class="btn btn-primary" type="button">Copy regex</button>
+      </div>
+
+      <div class="rx-controls">
+        <span class="label" style="margin:0">Flags</span>
+        <div id="flag-toggles" class="chip-row" role="group" aria-label="Regular expression flags"></div>
+      </div>
+
+      <div class="chip-row" id="presets" style="margin-top:14px" aria-label="Regex examples"></div>
+      <div id="regex-status" style="margin-top:14px;font-size:13.5px" class="mono" aria-live="polite"></div>
+    </section>
+
+    <section class="panel">
+      <div id="rx-stats" class="stat-grid rx-stats"></div>
+      <div class="split" style="margin-top:16px">
+        <div>
+          <label class="label" for="subject">Test string (live)</label>
+          <textarea id="subject" rows="12" class="mono" spellcheck="false" placeholder="Type or paste text here..."></textarea>
+          <div class="rx-hint">Edit freely — your text never leaves this tab.</div>
+        </div>
+        <div>
+          <label class="label" for="preview">Highlighted matches</label>
+          <div id="preview" class="rx-preview mono" aria-live="polite"></div>
+          <div class="rx-hint">Yellow marks are matches; colored underlines show overlapping capture groups.</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="rx-panel-head">
+        <div>
+          <h2>Match extractor</h2>
+          <p id="match-summary">No matches to display.</p>
+        </div>
+        <button id="copy-matches" class="btn" type="button" disabled>Copy matches</button>
+      </div>
+      <div id="matches" class="rx-matches"></div>
+    </section>
+
+    <section class="panel">
+      <div class="rx-panel-head">
+        <div>
+          <h2>Code snippet export</h2>
+          <p>Ready-to-paste JavaScript using the current pattern, flags, and sample text.</p>
+        </div>
+        <button id="copy-snippet" class="btn" type="button">Copy snippet</button>
+      </div>
+      <pre id="snippet" class="rx-snippet mono"></pre>
+    </section>
+
+    <section id="affiliate-slot" class="affiliate-slot" data-tags="regex,dev,javascript,parser"></section>
+
+    <section class="faq">
+      <details open>
+        <summary>Which regex syntax and flags are supported?</summary>
+        <p>This tester uses the browser's native JavaScript <code>RegExp</code> engine, so named capture groups, lookarounds, backreferences, Unicode property escapes, and the <code>g i m s u y</code> flags behave exactly as they do in your code.</p>
+      </details>
+      <details>
+        <summary>Is my test text or pattern uploaded anywhere?</summary>
+        <p>No. Parsing, matching, highlighting, and snippet generation all happen locally in your browser. Nothing is sent to a server, and no third-party regex library is loaded.</p>
+      </details>
+    </section>
+  </main>
+  <footer id="site-footer"></footer>
+
+  <script>
+    (function () {
+      "use strict";
+
+      const FLAG_DEFS = [
+        { key: "g", label: "global", title: "Find every match instead of stopping after the first." },
+        { key: "i", label: "ignore case", title: "Case-insensitive matching." },
+        { key: "m", label: "multiline", title: "^ and $ match at line boundaries." },
+        { key: "s", label: "dotAll", title: ". also matches line breaks." },
+        { key: "u", label: "unicode", title: "Enable Unicode-aware matching." },
+        { key: "y", label: "sticky", title: "Match only from lastIndex, without searching forward." }
+      ];
+
+      const PRESETS = [
+        {
+          label: "Emails",
+          pattern: "(?<user>[\\w.+-]+)@(?<domain>[\\w-]+\\.[\\w.-]+)",
+          flags: "gi",
+          sample: [
+            "Contact alice@example.com or bob.smith+dev@mail.co.uk for access.",
+            "Escalations: ops@devkit.tools — reply within 24h.",
+            "Invalid entries: not-an-email@ and @missing.com",
+            "Legacy alias: charlie@old-domain.io"
+          ].join("\n")
+        },
+        {
+          label: "ISO dates",
+          pattern: "(?<year>\\d{4})-(?<month>\\d{2})-(?<day>\\d{2})",
+          flags: "g",
+          sample: "Deploys: 2025-01-14, 2025-02-28, and 2025-12-31.\nBad date: 2025-2-3"
+        },
+        {
+          label: "URLs",
+          pattern: "https?://[^\\s]+",
+          flags: "g",
+          sample: "Docs: https://devkit.tools/docs\nStatus: http://status.devkit.tools\nNot a URL: devkit.tools"
+        },
+        {
+          label: "Hex colors",
+          pattern: "#(?:[0-9a-fA-F]{3}){1,2}\\b",
+          flags: "g",
+          sample: "Palette: #0f172a #fafafa #34d399 #fff\nIssue number: #1234"
+        },
+        {
+          label: "IPv4",
+          pattern: "\\b(?:\\d{1,3}\\.){3}\\d{1,3}\\b",
+          flags: "g",
+          sample: "Nodes: 10.0.0.12, 192.168.1.44 and 172.16.254.1\nVersion: 1.2.3.4.5"
+        },
+        {
+          label: "Log levels",
+          pattern: "\\b(?<level>INFO|WARN|ERROR|DEBUG)\\b",
+          flags: "g",
+          sample: "INFO  boot complete\nWARN  cache miss\nERROR upstream timeout\nDEBUG retry budget=3"
+        }
+      ];
+
+      const DEFAULT_PATTERN = PRESETS[0].pattern;
+      const DEFAULT_SAMPLE = PRESETS[0].sample;
+      const DEFAULT_FLAGS = "gi";
+      const MAX_MATCHES = 500;
+
+      const patternEl = document.getElementById("pattern");
+      const subjectEl = document.getElementById("subject");
+      const previewEl = document.getElementById("preview");
+      const statusEl = document.getElementById("regex-status");
+      const statsEl = document.getElementById("rx-stats");
+      const matchesEl = document.getElementById("matches");
+      const matchSummaryEl = document.getElementById("match-summary");
+      const snippetEl = document.getElementById("snippet");
+      const flagsDisplayEl = document.getElementById("flags-display");
+      const flagTogglesEl = document.getElementById("flag-toggles");
+      const presetsEl = document.getElementById("presets");
+      const copyMatchesBtn = document.getElementById("copy-matches");
+
+      const activeFlags = new Set();
+      let currentMatches = [];
+      let currentLiteral = "";
+      let currentSnippet = "";
+
+      let supportsIndices = true;
+      try {
+        new RegExp("", "d");
+      } catch (_) {
+        supportsIndices = false;
+      }
+
+      patternEl.value = DEFAULT_PATTERN;
+      subjectEl.value = DEFAULT_SAMPLE;
+
+      function esc(value) {
+        return String(value).replace(/[&<>"']/g, function (ch) {
+          return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch];
+        });
+      }
+
+      function escapeRegexLiteral(source) {
+        let out = "";
+        let escaped = false;
+        for (const ch of source) {
+          if (escaped) {
+            out += ch;
+            escaped = false;
+          } else if (ch === "\\") {
+            out += ch;
+            escaped = true;
+          } else if (ch === "/") {
+            out += "\\/";
+          } else {
+            out += ch;
+          }
+        }
+        return out;
+      }
+
+      function getFlags() {
+        return FLAG_DEFS.map(function (f) { return f.key; })
+          .filter(function (key) { return activeFlags.has(key); })
+          .join("");
+      }
+
+      function setFlags(flags) {
+        activeFlags.clear();
+        FLAG_DEFS.forEach(function (f) {
+          if (flags.indexOf(f.key) !== -1) activeFlags.add(f.key);
+        });
+        syncFlagButtons();
+      }
+
+      function syncFlagButtons() {
+        flagTogglesEl.querySelectorAll("button[data-flag]").forEach(function (btn) {
+          const on = activeFlags.has(btn.dataset.flag);
+          btn.setAttribute("aria-pressed", on ? "true" : "false");
+        });
+      }
+
+      function renderControls() {
+        flagTogglesEl.innerHTML = FLAG_DEFS.map(function (f) {
+          return '<button class="rx-flag" type="button" data-flag="' + f.key +
+            '" aria-pressed="false" title="' + esc(f.title) + '">' + f.key + " · " + esc(f.label) + "</button>";
+        }).join("");
+
+        presetsEl.innerHTML = PRESETS.map(function (p, i) {
+          return '<button class="chip" type="button" data-preset="' + i + '">' + esc(p.label) + "</button>";
+        }).join("");
+
+        syncFlagButtons();
+      }
+
+      function copyText(text, button) {
+        if (typeof window.DFCopy === "function") {
+          window.DFCopy(text, button);
+          return;
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(function () {
+            if (!button) return;
+            const old = button.textContent;
+            button.textContent = "Copied";
+            setTimeout(function () { button.textContent = old; }, 1200);
+          }).catch(function () {});
+        }
+      }
+
+      // Parse capturing-group numbers and names without relying on a match.
+      function analyzeGroups(source) {
+        const names = {};
+        let count = 0;
+        for (let i = 0; i < source.length; i++) {
+          const ch = source[i];
+          if (ch === "\\") {
+            i++;
+            continue;
+          }
+          if (ch === "[") {
+            let j = i + 1;
+            if (source[j] === "^") j++;
+            if (source[j] === "]") j++;
+            while (j < source.length) {
+              if (source[j] === "\\") { j += 2; continue; }
+              if (source[j] === "]") break;
+              j++;
+            }
+            i = j;
+            continue;
+          }
+          if (ch !== "(") continue;
+          if (source[i + 1] !== "?") {
+            count++;
+            continue;
+          }
+          if (source[i + 2] === "<" && source[i + 3] !== "=" && source[i + 3] !== "!") {
+            count++;
+            let j = i + 3;
+            let name = "";
+            while (j < source.length && source[j] !== ">") {
+              name += source[j];
+              j++;
+            }
+            names[count] = name;
+            i = j;
+          }
+        }
+        return { count: count, names: names };
+      }
+
+      function renderMatchInner(match, names) {
+        const raw = match[0];
+        if (!raw || !match.indices) return esc(raw);
+
+        const ranges = [];
+        for (let i = 1; i < match.indices.length; i++) {
+          const ind = match.indices[i];
+          if (!ind) continue;
+          const start = ind[0] - match.index;
+          const end = ind[1] - match.index;
+          if (end > start) ranges.push({ start: start, end: end, group: i });
+        }
+        if (!ranges.length) return esc(raw);
+
+        const points = new Set([0, raw.length]);
+        ranges.forEach(function (r) {
+          points.add(r.start);
+          points.add(r.end);
+        });
+        const sorted = Array.from(points).sort(function (a, b) { return a - b; });
+
+        let html = "";
+        for (let i = 0; i < sorted.length - 1; i++) {
+          const start = sorted[i];
+          const end = sorted[i + 1];
+          if (end <= start) continue;
+          const segment = raw.slice(start, end);
+          const active = ranges.filter(function (r) {
+            return r.start <= start && r.end >= end;
+          });
+          active.sort(function (a, b) {
+            return (a.end - a.start) - (b.end - b.start) || b.group - a.group;
+          });
+          const group = active[0];
+          if (!group) {
+            html += esc(segment);
+            continue;
+          }
+          const name = names[group.group];
+          const label = name ? name + " (#" + group.group + ")" : "Group " + group.group;
+          const color = ((group.group - 1) % 6) + 1;
+          html += '<span class="rx-g rx-g' + color + '" title="' + esc(label) + '">' +
+            esc(segment) + "</span>";
+        }
+        return html;
+      }
+
+      function renderPreview(text, matches, names) {
+        if (!text) {
+          previewEl.innerHTML = '<div class="rx-placeholder">The test string is empty.</div>';
+          return;
+        }
+
+        let html = "";
+        let cursor = 0;
+        matches.forEach(function (match, idx) {
+          const start = match.index;
+          if (start > cursor) html += esc(text.slice(cursor, start));
+          if (start < cursor) return;
+
+          const inner = renderMatchInner(match, names);
+          const cls = match[0].length ? "rx-hit" : "rx-hit rx-empty";
+          html += '<mark class="' + cls + '" title="Match ' + (idx + 1) +
+            " at index " + start + '">' + inner + "</mark>";
+          cursor = start + match[0].length;
+        });
+        if (cursor < text.length) html += esc(text.slice(cursor));
+        previewEl.innerHTML = html;
+      }
+
+      function renderMatches(matches, names, truncated) {
+        if (!matches.length) {
+          matchesEl.innerHTML = '<div class="rx-placeholder">No matches found. Adjust the pattern, flags, or test string.</div>';
+          return;
+        }
+
+        matchesEl.innerHTML = matches.map(function (match, idx) {
+          const rows = [];
+          for (let i = 1; i < match.length; i++) {
+            const value = match[i];
+            const ind = match.indices ? match.indices[i] : null;
+            const name = names[i] || "";
+            const color = ((i - 1) % 6) + 1;
+            const key = name ? esc(name) + ' <span style="color:var(--text-3);font-weight:400">#' + i + "</span>" : "#" + i;
+            const val = value === undefined
+              ? '<span style="color:var(--text-3)">undefined</span>'
+              : esc(JSON.stringify(value));
+            const pos = ind ? ind[0] + "–" + ind[1] : "";
+            rows.push(
+              '<div class="rx-group-row">' +
+                '<span class="rx-swatch rx-g' + color + '"></span>' +
+                '<span class="rx-group-key mono">' + key + "</span>" +
+                '<span class="rx-group-val mono">' + val + "</span>" +
+                '<span class="rx-group-pos mono">' + pos + "</span>" +
+              "</div>"
+            );
+          }
+
+          const raw = match[0];
+          const inner = raw ? renderMatchInner(match, names) : '<span style="color:var(--text-3)">empty match</span>';
+          return '<article class="rx-match">' +
+            '<div class="rx-match-head">' +
+              '<span class="badge">Match ' + (idx + 1) + "</span>" +
+              '<span class="rx-meta mono">index ' + match.index + "–" + (match.index + raw.length) + "</span>" +
+              '<span class="rx-meta mono">' + raw.length + " chars</span>" +
+            "</div>" +
+            '<div class="rx-match-text mono">' + inner + "</div>" +
+            (rows.length ? '<div class="rx-group-list">' + rows.join("") + "</div>" : "") +
+          "</article>";
+        }).join("") +
+          (truncated ? '<div class="rx-placeholder">Display capped at ' + MAX_MATCHES + " matches.</div>" : "");
+      }
+
+      function renderStats(matchCount, groupCount, flags, evalTime) {
+        statsEl.innerHTML =
+          '<div class="stat"><div class="stat-label">Matches</div><div class="stat-value">' + esc(matchCount) + "</div></div>" +
+          '<div class="stat"><div class="stat-label">Capture groups</div><div class="stat-value">' + groupCount + "</div></div>" +
+          '<div class="stat"><div class="stat-label">Active flags</div><div class="stat-value" style="font-size:16px">' + esc(flags || "none") + "</div></div>" +
+          '<div class="stat"><div class="stat-label">Eval time</div><div class="stat-value" style="font-size:16px">' + esc(evalTime) + "</div></div>";
+      }
+
+      function setStatus(kind, html) {
+        const cls = kind === "ok" ? "status-ok" : kind === "err" ? "status-err" : "";
+        const style = kind === "info" ? ' style="color:var(--text-2)"' : "";
+        statusEl.innerHTML = '<span class="' + cls + '"' + style + ">" + html + "</span>";
+      }
+
+      function buildSnippet(pattern, flags, text) {
+        if (!pattern) return "// Enter a regular expression to generate a snippet.";
+
+        let outFlags = flags;
+        let note = "";
+        if (outFlags.indexOf("g") === -1) {
+          outFlags = "g" + outFlags;
+          note = "// g added so the loop can visit every match.\n";
+        }
+
+        const literal = "/" + escapeRegexLiteral(pattern) + "/" + outFlags;
+        return note + [
+          "const re = " + literal + ";",
+          "const text = " + JSON.stringify(text) + ";",
+          "",
+          "const matches = [];",
+          "let m;",
+          "while ((m = re.exec(text)) !== null) {",
+          "  matches.push({",
+          "    match: m[0],",
+          "    index: m.index,",
+          "    groups: m.groups ? { ...m.groups } : undefined,",
+          "  });",
+          '  if (m[0] === "") {',
+          "    // Advance past zero-length matches to avoid an infinite loop.",
+          "    re.lastIndex += ((text.codePointAt(re.lastIndex) ?? 0) > 0xFFFF) ? 2 : 1;",
+          "  }",
+          "}",
+          "",
+          "console.table(matches);"
+        ].join("\n");
+      }
+
+      function clearPresetActive() {
+        presetsEl.querySelectorAll("button[data-preset]").forEach(function (btn) {
+          btn.classList.remove("active");
+        });
+      }
+
+      function evaluate() {
+        const pattern = patternEl.value;
+        const flags = getFlags();
+        const text = subjectEl.value;
+
+        flagsDisplayEl.textContent = flags || "—";
+        currentLiteral = "/" + escapeRegexLiteral(pattern || "(?:)") + "/" + flags;
+        currentMatches = [];
+
+        if (!pattern) {
+          setStatus("info", "Enter a regular expression above to begin testing.");
+          previewEl.innerHTML = text
+            ? esc(text)
+            : '<div class="rx-placeholder">The test string is empty.</div>';
+          matchesEl.innerHTML = '<div class="rx-placeholder">No matches to display.</div>';
+          matchSummaryEl.textContent = "No matches to display.";
+          renderStats(0, 0, flags, "—");
+          snippetEl.textContent = "// Enter a regular expression to generate a snippet.";
+          currentSnippet = snippetEl.textContent;
+          copyMatchesBtn.disabled = true;
+          return;
+        }
+
+        let regex;
+        try {
+          regex = new RegExp(pattern, flags + (supportsIndices ? "d" : ""));
+        } catch (err) {
+          setStatus("err", "Invalid regex: " + esc(err && err.message ? err.message : "unknown error"));
+          previewEl.innerHTML = text
+            ? esc(text)
+            : '<div class="rx-placeholder">The test string is empty.</div>';
+          matchesEl.innerHTML = '<div class="rx-placeholder">Fix the pattern to extract matches.</div>';
+          matchSummaryEl.textContent = "Pattern is invalid.";
+          renderStats(0, 0, flags, "—");
+          snippetEl.textContent = "// Fix the regular expression to export a working snippet.";
+          currentSnippet = snippetEl.textContent;
+          copyMatchesBtn.disabled = true;
+          return;
+        }
+
+        const groupInfo = analyzeGroups(pattern);
+        const canScanAll = flags.indexOf("g") !== -1 || flags.indexOf("y") !== -1;
+        const matches = [];
+        let truncated = false;
+
+        const started = performance.now();
+        while (matches.length < MAX_MATCHES) {
+          const m = regex.exec(text);
+          if (m === null) break;
+          matches.push(m);
+          if (!canScanAll) break;
+          if (m[0].length === 0) {
+            const cp = text.codePointAt(regex.lastIndex);
+            regex.lastIndex += cp !== undefined && cp > 0xFFFF ? 2 : 1;
+          }
+        }
+        if (matches.length === MAX_MATCHES && canScanAll && regex.exec(text) !== null) {
+          truncated = true;
+        }
+        const elapsed = performance.now() - started;
+        const evalTime = elapsed < 1 ? "<1 ms" : elapsed.toFixed(2) + " ms";
+
+        currentMatches = matches;
+        const groupCount = Math.max(
+          groupInfo.count,
+          matches.reduce(function (max, m) { return Math.max(max, m.length - 1); }, 0)
+        );
+        const countText = truncated ? matches.length + "+" : matches.length;
+
+        renderPreview(text, matches, groupInfo.names);
+        renderMatches(matches, groupInfo.names, truncated);
+        renderStats(
+          countText,
+          groupCount,
+          flags,
+          evalTime
+        );
+
+        if (matches.length) {
+          matchSummaryEl.textContent = matches.length + (truncated ? "+" : "") +
+            " match" + (matches.length === 1 && !truncated ? "" : "es") +
+            " · " + groupCount + " capture group" + (groupCount === 1 ? "" : "s") +
+            (truncated ? " · capped at " + MAX_MATCHES : "");
+          setStatus("ok", "Valid regex · " + matches.length + (truncated ? "+" : "") +
+            " match" + (matches.length === 1 && !truncated ? "" : "es") +
+            " found in " + esc(evalTime));
+        } else {
+          matchSummaryEl.textContent = "No matches · " + groupCount +
+            " capture group" + (groupCount === 1 ? "" : "s") + " defined.";
+          setStatus("ok", "Valid regex · no matches found in " + esc(evalTime));
+        }
+
+        copyMatchesBtn.disabled = matches.length === 0;
+        currentSnippet = buildSnippet(pattern, flags, text);
+        snippetEl.textContent = currentSnippet;
+      }
+
+      renderControls();
+      setFlags(DEFAULT_FLAGS);
+
+      flagTogglesEl.addEventListener("click", function (event) {
+        const btn = event.target.closest("button[data-flag]");
+        if (!btn) return;
+        const key = btn.dataset.flag;
+        if (activeFlags.has(key)) activeFlags.delete(key);
+        else activeFlags.add(key);
+        syncFlagButtons();
+        evaluate();
+      });
+
+      presetsEl.addEventListener("click", function (event) {
+        const btn = event.target.closest("button[data-preset]");
+        if (!btn) return;
+        const preset = PRESETS[Number(btn.dataset.preset)];
+        if (!preset) return;
+        patternEl.value = preset.pattern;
+        subjectEl.value = preset.sample;
+        setFlags(preset.flags);
+        clearPresetActive();
+        btn.classList.add("active");
+        evaluate();
+      });
+
+      patternEl.addEventListener("input", function () {
+        clearPresetActive();
+        evaluate();
+      });
+      subjectEl.addEventListener("input", evaluate);
+
+      document.getElementById("copy-regex").addEventListener("click", function (event) {
+        copyText(currentLiteral, event.currentTarget);
+      });
+
+      copyMatchesBtn.addEventListener("click", function (event) {
+        const text = currentMatches.map(function (m) { return m[0]; }).join("\n");
+        copyText(text, event.currentTarget);
+      });
+
+      document.getElementById("copy-snippet").addEventListener("click", function (event) {
+        copyText(currentSnippet, event.currentTarget);
+      });
+
+      evaluate();
+    })();
+  </script>
+</body>
+</html>

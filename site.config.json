@@ -5,6 +5,23 @@
   "adsensePublisherId": "",
   "affiliates": [
     {
+      "id": "robinapi-x402",
+      "badge": "Agent API · x402",
+      "title": "RobinAPI — Pay-Per-Call Web & Repo Intel API (Base USDC)",
+      "desc": "Zero-signup HTTP 402 API & Streamable MCP Server for AI Agents: URL-to-Markdown, Site Audit, GitHub Repo Intel & JSON Transform from $0.005 USDC.",
+      "cta": "Explore api.robinapi.top →",
+      "url": "https://api.robinapi.top",
+      "tags": [
+        "ai",
+        "api",
+        "dev",
+        "web",
+        "seo",
+        "json",
+        "security"
+      ]
+    },
+    {
       "id": "sponsor-usdc",
       "badge": "Support",
       "title": "Keep DevKit Foundry ad-free & fast",

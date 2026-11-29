@@ -221,6 +221,20 @@
         "base"
       ],
       "createdAt": "2026-11-29"
+    },
+    {
+      "slug": "llm-api-cost-comparator",
+      "title": "LLM Token & Multi-Model API Cost Calculator",
+      "description": "Estimate monthly token bills across DeepSeek, Claude, GPT, and Gemini models with prompt caching and batch discount sliders.",
+      "category": "AI",
+      "tags": [
+        "ai",
+        "llm",
+        "token",
+        "api",
+        "dev"
+      ],
+      "createdAt": "2026-11-29"
     }
   ]
 }

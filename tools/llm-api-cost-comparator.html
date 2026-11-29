@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>LLM Token &amp; Multi-Model API Cost Calculator — DevKit Foundry</title>
+  <meta name="description" content="Estimate monthly token bills across DeepSeek, Claude, GPT, and Gemini models with prompt caching and batch discount sliders. 100% client-side." />
+  <link rel="stylesheet" href="../assets/style.css" />
+  <script defer src="../assets/shared.js"></script>
+  <link rel="canonical" href="https://tools.robinapi.top/tools/llm-api-cost-comparator.html" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="DevKit Foundry" />
+  <meta property="og:title" content="LLM Token &amp; Multi-Model API Cost Calculator — DevKit Foundry" />
+  <meta property="og:description" content="Compare monthly LLM API costs for DeepSeek, Claude, GPT, and Gemini with prompt caching and batch API discounts." />
+  <meta property="og:url" content="https://tools.robinapi.top/tools/llm-api-cost-comparator.html" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="LLM Token &amp; Multi-Model API Cost Calculator" />
+  <meta name="twitter:description" content="Estimate monthly token bills across DeepSeek, Claude, GPT, and Gemini with caching and batch discount sliders." />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "LLM Token & Multi-Model API Cost Calculator",
+    "description": "Estimate monthly token bills across DeepSeek, Claude, GPT, and Gemini models with prompt caching and batch discount sliders.",
+    "applicationCategory": "DeveloperApplication",
+    "operatingSystem": "Any",
+    "url": "https://tools.robinapi.top/tools/llm-api-cost-comparator.html",
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+  }
+  </script>
+  <style>
+    .field { margin-bottom: 14px; }
+    .field .label { display:flex; justify-content:space-between; gap:8px; margin-bottom:6px; }
+    .field .label output { color: var(--text); font-family: var(--font-mono); font-size: 12px; }
+    input[type="range"] { width: 100%; accent-color: #6ea8fe; }
+    .tbl-wrap { overflow-x: auto; margin-top: 12px; }
+    table.cmp { width: 100%; border-collapse: collapse; font-size: 14px; }
+    table.cmp th, table.cmp td { padding: 9px 10px; text-align: right; border-bottom: 1px solid var(--border); white-space: nowrap; }
+    table.cmp th:first-child, table.cmp td:first-child { text-align: left; }
+    table.cmp th { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--text-2); font-weight: 600; }
+    table.cmp tr.best td { background: rgba(110,168,254,.10); }
+    table.cmp td.bar-cell { width: 130px; }
+    .bar { height: 8px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+    .bar > i { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg,#6ea8fe,#8b7cf6); }
+    .hint { color: var(--text-2); font-size: 12px; margin: 8px 0 0; }
+    .row-actions { display:flex; gap:8px; flex-wrap:wrap; margin-top: 12px; }
+  </style>
+</head>
+<body>
+<header id="site-header" class="topbar"></header>
+
+<main class="container">
+  <section class="hero">
+    <h1>LLM Token &amp; Multi-Model API Cost Calculator</h1>
+    <p>Estimate monthly token bills across DeepSeek, Claude, GPT, and Gemini models. Adjust prompt caching and batch API usage to see how routing strategy changes your bill — everything runs locally in your browser.</p>
+  </section>
+
+  <section id="affiliate-slot" class="affiliate-slot" data-tags="ai,llm,token,api,dev"></section>
+
+  <section class="panel">
+    <div class="split">
+      <div>
+        <div class="field">
+          <div class="label"><label for="reqs">Requests / month</label><output id="reqs-out"></output></div>
+          <input class="input mono" id="reqs" type="number" min="0" step="1000" value="250000" />
+        </div>
+        <div class="field">
+          <div class="label"><label for="inTok">Input tokens / request</label><output id="inTok-out"></output></div>
+          <input class="input mono" id="inTok" type="number" min="0" step="50" value="1800" />
+        </div>
+        <div class="field">
+          <div class="label"><label for="outTok">Output tokens / request</label><output id="outTok-out"></output></div>
+          <input class="input mono" id="outTok" type="number" min="0" step="25" value="450" />
+        </div>
+      </div>
+      <div>
+        <div class="field">
+          <div class="label"><label for="cache">Prompt cache hit rate</label><output id="cache-out"></output></div>
+          <input id="cache" type="range" min="0" max="100" step="1" value="40" />
+        </div>
+        <div class="field">
+          <div class="label"><label for="batch">Requests sent via batch API</label><output id="batch-out"></output></div>
+          <input id="batch" type="range" min="0" max="100" step="1" value="25" />
+        </div>
+        <p class="hint">Cached input tokens are billed at each provider's discounted cache-read rate. Batch requests get the provider's async discount (assumed 50%). Output tokens are never discounted by caching.</p>
+        <div class="row-actions">
+          <button class="btn btn-primary" id="copy-btn" type="button">Copy report</button>
+          <button class="btn" id="reset-btn" type="button">Reset sample</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="stat-grid">
+      <div class="stat"><div class="stat-label">Cheapest model</div><div class="stat-value" id="s-cheap">—</div></div>
+      <div class="stat"><div class="stat-label">Cheapest / month</div><div class="stat-value" id="s-cheapcost">—</div></div>
+      <div class="stat"><div class="stat-label">Priciest / month</div><div class="stat-value" id="s-maxcost">—</div></div>
+      <div class="stat"><div class="stat-label">Max savings</div><div class="stat-value" id="s-save">—</div></div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2 style="margin-top:0">Model comparison</h2>
+    <p class="hint" id="volume-line"></p>
+    <div class="tbl-wrap">
+      <table class="cmp">
+        <thead>
+          <tr><th>Model</th><th>Input $</th><th>Output $</th><th>Per 1K reqs</th><th>Monthly</th><th>Share</th></tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <p class="hint">Prices are indicative per-1M-token list rates in USD and may lag provider updates — verify against official pricing before committing budget.</p>
+  </section>
+
+  <section class="faq">
+    <h2>FAQ</h2>
+    <details>
+      <summary>How much does prompt caching actually save?</summary>
+      <p>Caching only discounts the input side. With a 40% hit rate on a $3.00/M input price and a $0.30/M cache-read price, blended input cost falls to roughly $1.92/M — a 36% reduction on input tokens. Output tokens, usually the dominant cost in chat workloads, are unaffected, so total savings are smaller than the cache rate suggests.</p>
+    </details>
+    <details>
+      <summary>Should I send everything through the batch API?</summary>
+      <p>Batch is ideal for offline jobs (classification, embeddings backfills, nightly summarization) because it halves the price but returns results within hours rather than seconds. Interactive chat and agent loops must stay real-time. Set the batch slider to the realistic share of traffic that tolerates latency, and keep a fast model tier for the rest.</p>
+    </details>
+  </section>
+</main>
+
+<footer id="site-footer"></footer>
+
+<script>
+(function () {
+  var MODELS = [
+    { n: "DeepSeek V3 (chat)", v: "DeepSeek", inp: 0.27, cached: 0.07, out: 1.10 },
+    { n: "DeepSeek R1 (reasoner)", v: "DeepSeek", inp: 0.55, cached: 0.14, out: 2.19 },
+    { n: "Claude Sonnet 4", v: "Anthropic", inp: 3.00, cached: 0.30, out: 15.00 },
+    { n: "Claude 3.5 Haiku", v: "Anthropic", inp: 0.80, cached: 0.08, out: 4.00 },
+    { n: "GPT-4o", v: "OpenAI", inp: 2.50, cached: 1.25, out: 10.00 },
+    { n: "GPT-4o mini", v: "OpenAI", inp: 0.15, cached: 0.075, out: 0.60 },
+    { n: "Gemini 2.0 Flash", v: "Google", inp: 0.10, cached: 0.025, out: 0.40 },
+    { n: "Gemini 1.5 Pro", v: "Google", inp: 1.25, cached: 0.3125, out: 5.00 }
+  ];
+  var BATCH_DISCOUNT = 0.5;
+  var DEFAULTS = { reqs: 250000, inTok: 1800, outTok: 450, cache: 40, batch: 25 };
+
+  var $ = function (id) { return document.getElementById(id); };
+  var usd = function (v) {
+    if (!isFinite(v)) v = 0;
+    var d = v >= 10000 ? 0 : v >= 10 ? 2 : v >= 0.01 ? 4 : 6;
+    return "$" + v.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+  };
+  var num = function (v) {
+    return v.toLocaleString("en-US", { maximumFractionDigits: 0 });
+  };
+
+  function readNum(id, min, max) {
+    var raw = parseFloat($(id).value);
+    if (!isFinite(raw)) raw = 0;
+    if (raw < min) raw = min;
+    if (max !== undefined && raw > max) raw = max;
+    return raw;
+  }
+
+  function state() {
+    return {
+      reqs: readNum("reqs", 0),
+      inTok: readNum("inTok", 0),
+      outTok: readNum("outTok", 0),
+      cache: readNum("cache", 0, 100) / 100,
+      batch: readNum("batch", 0, 100) / 100
+    };
+  }
+
+  function costFor(m, s) {
+    var cachedTok = s.inTok * s.cache;
+    var freshTok = s.inTok - cachedTok;
+    var perReqInput = (freshTok * m.inp + cachedTok * m.cached) / 1e6;
+    var perReqOutput = (s.outTok * m.out) / 1e6;
+    var perReq = perReqInput + perReqOutput;
+    var gross = perReq * s.reqs;
+    var total = gross * (1 - s.batch * BATCH_DISCOUNT);
+    return {
+      input: perReqInput * s.reqs * (1 - s.batch * BATCH_DISCOUNT),
+      output: perReqOutput * s.reqs * (1 - s.batch * BATCH_DISCOUNT),
+      perReq: perReq,
+      total: total
+    };
+  }
+
+  var last = null;
+
+  function render() {
+    var s = state();
+    ["cache", "batch"].forEach(function (id) {
+      $(id + "-out").textContent = Math.round(readNum(id, 0, 100)) + "%";
+    });
+    $("reqs-out").textContent = num(s.reqs) + " req";
+    $("inTok-out").textContent = num(s.inTok) + " tok";
+    $("outTok-out").textContent = num(s.outTok) + " tok";
+
+    var rows = MODELS.map(function (m) {
+      var c = costFor(m, s);
+      return { m: m, c: c };
+    }).sort(function (a, b) { return a.c.total - b.c.total; });
+
+    var max = rows[0].c.total || 1;
+    var html = "";
+    rows.forEach(function (r, i) {
+      var pct = Math.max(1.5, (r.c.total / max) * 100);
+      html += "<tr" + (i === 0 ? ' class="best"' : "") + ">" +
+        "<td><strong>" + r.m.n + "</strong><br><span class=\"hint\">" + r.m.v + "</span></td>" +
+        "<td>" + usd(r.c.input) + "</td>" +
+        "<td>" + usd(r.c.output) + "</td>" +
+        "<td>" + usd(r.c.perReq * 1000 * (1 - s.batch * BATCH_DISCOUNT)) + "</td>" +
+        "<td><strong>" + usd(r.c.total) + "</strong></td>" +
+        '<td class="bar-cell"><div class="bar"><i style="width:' + pct.toFixed(1) + '%"></i></div></td>' +
+        "</tr>";
+    });
+    $("rows").innerHTML = html;
+
+    var cheap = rows[0], dear = rows[rows.length - 1];
+    var savePct = dear.c.total > 0 ? (1 - cheap.c.total / dear.c.total) * 100 : 0;
+    $("s-cheap").textContent = cheap.m.n;
+    $("s-cheapcost").textContent = usd(cheap.c.total);
+    $("s-maxcost").textContent = usd(dear.c.total);
+    $("s-save").textContent = savePct.toFixed(1) + "%";
+
+    var totalIn = s.reqs * s.inTok, totalOut = s.reqs * s.outTok;
+    $("volume-line").textContent =
+      num(s.reqs) + " requests ≈ " + num(totalIn / 1e6) + "M input + " +
+      num(totalOut / 1e6) + "M output tokens per month (" +
+      Math.round(s.cache * 100) + "% cached, " + Math.round(s.batch * 100) + "% batched).";
+
+    last = { s: s, rows: rows, savePct: savePct };
+  }
+
+  function report() {
+    if (!last) render();
+    var s = last.s, lines = [];
+    lines.push("LLM API COST ESTIMATE (monthly, USD)");
+    lines.push("Volume: " + num(s.reqs) + " req/mo | " + num(s.inTok) + " in + " + num(s.outTok) + " out tokens/req");
+    lines.push("Cache hit: " + Math.round(s.cache * 100) + "% | Batch share: " + Math.round(s.batch * 100) + "%");
+    lines.push("");
+    lines.push("Model | Input $ | Output $ | Monthly $");
+    last.rows.forEach(function (r) {
+      lines.push(r.m.n + " | " + usd(r.c.input) + " | " + usd(r.c.output) + " | " + usd(r.c.total));
+    });
+    lines.push("");
+    lines.push("Cheapest: " + last.rows[0].m.n + " at " + usd(last.rows[0].c.total) + "/mo");
+    lines.push("Savings vs priciest option: " + last.savePct.toFixed(1) + "%");
+    lines.push("Generated with DevKit Foundry — tools.robinapi.top");
+    return lines.join("\n");
+  }
+
+  function bind() {
+    ["reqs", "inTok", "outTok", "cache", "batch"].forEach(function (id) {
+      $(id).addEventListener("input", render);
+      $(id).addEventListener("change", render);
+    });
+    $("copy-btn").addEventListener("click", function () {
+      var text = report();
+      if (window.DFCopy) {
+        window.DFCopy(text, this);
+      } else if (navigator.clipboard) {
+        navigator.clipboard.writeText(text);
+      }
+    });
+    $("reset-btn").addEventListener("click", function () {
+      Object.keys(DEFAULTS).forEach(function (k) { $(k).value = DEFAULTS[k]; });
+      render();
+    });
+  }
+
+  function start() {
+    bind();
+    render();
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
+  else start();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Multiline Prompt &amp; Code to JSON String Escaper — DevKit Foundry</title>
+  <meta name="description" content="Escape or unescape multiline LLM system prompts, code blocks, and quotes for safe JSON API payloads." />
+  <link rel="stylesheet" href="../assets/style.css" />
+  <script defer src="../assets/shared.js"></script>
+  <link rel="canonical" href="https://tools.robinapi.top/tools/ai-prompt-json-escaper.html" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="DevKit Foundry" />
+  <meta property="og:title" content="Multiline Prompt &amp; Code to JSON String Escaper — DevKit Foundry" />
+  <meta property="og:description" content="Escape or unescape multiline LLM system prompts, code blocks, and quotes for safe JSON API payloads." />
+  <meta property="og:url" content="https://tools.robinapi.top/tools/ai-prompt-json-escaper.html" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="Multiline Prompt &amp; Code to JSON String Escaper — DevKit Foundry" />
+  <meta name="twitter:description" content="Escape or unescape multiline LLM system prompts, code blocks, and quotes for safe JSON API payloads." />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "Multiline Prompt & Code to JSON String Escaper",
+    "url": "https://tools.robinapi.top/tools/ai-prompt-json-escaper.html",
+    "description": "Escape or unescape multiline LLM system prompts, code blocks, and quotes for safe JSON API payloads.",
+    "applicationCategory": "DeveloperApplication",
+    "operatingSystem": "Any",
+    "browserRequirements": "Requires JavaScript",
+    "isAccessibleForFree": true,
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+    "featureList": [
+      "Escape multiline prompts into JSON string literals",
+      "Unescape JSON strings and code blocks back to plain text",
+      "Build complete chat-completions request payloads",
+      "Optional ASCII-only \\uXXXX output for legacy APIs"
+    ]
+  }
+  </script>
+</head>
+<body>
+  <header id="site-header" class="topbar"></header>
+  <main class="container">
+    <section class="hero">
+      <span class="badge">AI · JSON</span>
+      <h1>Multiline Prompt &amp; Code to JSON String Escaper</h1>
+      <p>Paste a multiline system prompt, code block, or API response and get a byte-safe JSON string literal — or decode an escaped string back into readable text. Everything runs locally in your browser.</p>
+    </section>
+
+    <section class="panel">
+      <div class="chip-row" id="mode-row" role="group" aria-label="Conversion direction">
+        <button class="chip active" type="button" data-mode="escape">Text → JSON string</button>
+        <button class="chip" type="button" data-mode="unescape">JSON string → Text</button>
+      </div>
+
+      <div class="split" style="margin-top:16px">
+        <div>
+          <label class="label" for="src" id="src-label">Raw prompt / code (multiline)</label>
+          <textarea id="src" class="mono" rows="15" spellcheck="false" autocomplete="off" style="resize:vertical;font-size:13px;line-height:1.55"></textarea>
+        </div>
+        <div>
+          <label class="label" for="out">Output (read-only)</label>
+          <textarea id="out" class="mono" rows="15" readonly spellcheck="false" style="resize:vertical;font-size:13px;line-height:1.55"></textarea>
+        </div>
+      </div>
+
+      <div class="chip-row" id="opt-row" style="margin-top:14px">
+        <label class="chip" style="display:inline-flex;align-items:center;gap:7px;cursor:pointer">
+          <input type="checkbox" id="opt-wrap" checked /> <span>Wrap in quotes</span>
+        </label>
+        <label class="chip" style="display:inline-flex;align-items:center;gap:7px;cursor:pointer">
+          <input type="checkbox" id="opt-ascii" /> <span>ASCII-only \uXXXX</span>
+        </label>
+        <label class="chip" style="display:inline-flex;align-items:center;gap:7px;cursor:pointer">
+          <input type="checkbox" id="opt-payload" /> <span>Full chat API payload</span>
+        </label>
+      </div>
+
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">
+        <button id="copy-btn" class="btn btn-primary" type="button">Copy output</button>
+        <button id="sample-btn" class="btn" type="button">Load sample</button>
+        <button id="swap-btn" class="btn" type="button">Swap ⇄</button>
+        <button id="clear-btn" class="btn" type="button">Clear</button>
+      </div>
+
+      <div id="status" style="margin-top:14px;font-size:13px" aria-live="polite"></div>
+      <div class="stat-grid" id="stats"></div>
+    </section>
+
+    <section id="affiliate-slot" class="affiliate-slot" data-tags="ai,json,prompt,api,dev"></section>
+
+    <section class="faq">
+      <details open>
+        <summary>Why does my multiline prompt break the API request?</summary>
+        <p>JSON strings cannot contain raw line breaks, tabs, or unescaped double quotes. A prompt pasted straight into <code>"content": "..."</code> must have every newline turned into <code>\n</code>, every <code>"</code> into <code>\"</code>, and every backslash doubled. This tool produces a guaranteed-valid literal, optionally with non-ASCII characters encoded as <code>\uXXXX</code> for strict or legacy transports.</p>
+      </details>
+      <details>
+        <summary>Is my prompt uploaded anywhere?</summary>
+        <p>No. Escaping, unescaping, and payload generation all happen in your browser with plain JavaScript. Nothing is sent to a server, logged, or stored — you can use this page offline once it has loaded.</p>
+      </details>
+    </section>
+  </main>
+  <footer id="site-footer"></footer>
+
+  <script>
+    (function () {
+      "use strict";
+
+      var srcEl = document.getElementById("src");
+      var outEl = document.getElementById("out");
+      var statusEl = document.getElementById("status");
+      var statsEl = document.getElementById("stats");
+      var srcLabel = document.getElementById("src-label");
+      var optRow = document.getElementById("opt-row");
+      var wrapChk = document.getElementById("opt-wrap");
+      var asciiChk = document.getElementById("opt-ascii");
+      var payloadChk = document.getElementById("opt-payload");
+
+      var SAMPLE_TEXT = "You are \"DevKit Copilot\", a terse senior engineer.\n\nRules:\n1. Reply in Markdown with no filler.\n2. Never invent file paths — say \"not found\" instead.\n3. Keep code under 40 lines. Run `npm run build` when asked.\n4. POST to /v1/chat/completions; paths look like C:\\Users\\dev\\app.\n5. If the request is ambiguous, ask exactly one clarifying question.\n\nStatus: ✅ ready";
+
+      var mode = "escape";
+      var cache = { escape: SAMPLE_TEXT, unescape: JSON.stringify(SAMPLE_TEXT) };
+
+      function asciiEscape(s) {
+        return s.replace(/[\u007f-\uffff]/g, function (c) {
+          return "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0");
+        });
+      }
+
+      function escapeBody(str, ascii) {
+        var body = JSON.stringify(str).slice(1, -1);
+        return ascii ? asciiEscape(body) : body;
+      }
+
+      function manualUnescape(s) {
+        return s.replace(/\\(u[0-9a-fA-F]{4}|x[0-9a-fA-F]{2}|.)/g, function (m, g) {
+          if (g.length === 5 && g.charAt(0) === "u") return String.fromCharCode(parseInt(g.slice(1), 16));
+          if (g.length === 3 && g.charAt(0) === "x") return String.fromCharCode(parseInt(g.slice(1), 16));
+          switch (g) {
+            case "n": return "\n";
+            case "t": return "\t";
+            case "r": return "\r";
+            case "b": return "\b";
+            case "f": return "\f";
+            case "0": return "\0";
+            case '"': return '"';
+            case "'": return "'";
+            case "/": return "/";
+            case "\\": return "\\";
+            default: return g;
+          }
+        });
+      }
+
+      function unescapeInput(raw) {
+        var t = raw.trim();
+        if (!t) return { text: "", note: "", ok: true };
+        try {
+          var v = JSON.parse(t);
+          if (typeof v === "string") return { text: v, note: "Parsed as a strict JSON string literal.", ok: true };
+          return {
+            text: typeof v === "object" && v !== null ? JSON.stringify(v, null, 2) : String(v),
+            note: "Input is a complete JSON value — normalised below.",
+            ok: true
+          };
+        } catch (e) { /* fall through to lenient decode */ }
+        var body = t;
+        if (body.length >= 2) {
+          var a = body.charAt(0), b = body.charAt(body.length - 1);
+          if ((a === '"' && b === '"') || (a === "'" && b === "'")) body = body.slice(1, -1);
+        }
+        return {
+          text: manualUnescape(body),
+          note: "Not strict JSON — recovered with a lenient escape decoder.",
+          ok: false
+        };
+      }
+
+      function countSeq(s) {
+        var m = s.match(/\\/g);
+        return m ? m.length : 0;
+      }
+
+      function render() {
+        var text = srcEl.value;
+        var result = "", note = "", ok = true;
+
+        if (mode === "escape") {
+          if (payloadChk.checked) {
+            var obj = {
+              model: "gpt-4o-mini",
+              temperature: 0.7,
+              messages: [
+                { role: "system", content: text },
+                { role: "user", content: "{{user_input}}" }
+              ]
+            };
+            result = JSON.stringify(obj, null, 2);
+            if (asciiChk.checked) result = asciiEscape(result);
+            note = "Complete request body — send as-is with Content-Type: application/json.";
+          } else {
+            var body = escapeBody(text, asciiChk.checked);
+            result = wrapChk.checked ? '"' + body + '"' : body;
+            note = wrapChk.checked
+              ? "Quoted string literal — drop it into any JSON string field."
+              : "Escaped body only, no surrounding quotes.";
+          }
+          ok = true;
+        } else {
+          var r = unescapeInput(text);
+          result = r.text;
+          note = r.note;
+          ok = r.ok;
+        }
+
+        if (!text) result = "";
+        outEl.value = result;
+
+        if (!text) {
+          statusEl.innerHTML = '<span style="color:var(--text-2)">Waiting for input…</span>';
+        } else {
+          statusEl.innerHTML = (ok ? '<span class="status-ok">✓ Valid JSON</span>' : '<span style="color:var(--warn)">⚠ Lenient decode</span>') +
+            ' <span style="color:var(--text-2)">' + note + '</span>';
+        }
+
+        var bytes = new TextEncoder().encode(result).length;
+        var lines = result ? result.split("\n").length : 0;
+        var stat = [
+          { label: "Characters", value: result.length },
+          { label: "Lines", value: lines },
+          { label: "UTF-8 bytes", value: bytes },
+          { label: "Escape sequences", value: countSeq(result) }
+        ];
+        statsEl.innerHTML = stat.map(function (s) {
+          return '<div class="stat"><div class="stat-label">' + s.label + '</div><div class="stat-value">' +
+            s.value.toLocaleString() + '</div></div>';
+        }).join("");
+      }
+
+      function setMode(next) {
+        mode = next;
+        document.querySelectorAll("#mode-row .chip").forEach(function (b) {
+          b.classList.toggle("active", b.dataset.mode === mode);
+        });
+        srcEl.value = cache[mode] || "";
+        optRow.style.display = mode === "escape" ? "" : "none";
+        srcLabel.textContent = mode === "escape"
+          ? "Raw prompt / code (multiline)"
+          : "Escaped JSON string or payload";
+        outEl.setAttribute("placeholder", mode === "escape" ? "Escaped JSON string appears here" : "Decoded text appears here");
+        render();
+      }
+
+      document.querySelectorAll("#mode-row .chip").forEach(function (b) {
+        b.addEventListener("click", function () { setMode(b.dataset.mode); });
+      });
+
+      srcEl.addEventListener("input", function () {
+        cache[mode] = srcEl.value;
+        render();
+      });
+
+      [wrapChk, asciiChk, payloadChk].forEach(function (c) {
+        c.addEventListener("change", function () {
+          wrapChk.disabled = payloadChk.checked;
+          wrapChk.parentNode.style.opacity = payloadChk.checked ? "0.45" : "";
+          render();
+        });
+      });
+
+      var copyBtn = document.getElementById("copy-btn");
+      copyBtn.addEventListener("click", function () {
+        if (!outEl.value) { outEl.focus(); return; }
+        window.DFCopy(outEl.value, copyBtn);
+      });
+
+      document.getElementById("sample-btn").addEventListener("click", function () {
+        cache[mode] = mode === "escape" ? SAMPLE_TEXT : JSON.stringify(SAMPLE_TEXT);
+        srcEl.value = cache[mode];
+        render();
+      });
+
+      document.getElementById("swap-btn").addEventListener("click", function () {
+        var next = mode === "escape" ? "unescape" : "escape";
+        cache[next] = outEl.value;
+        setMode(next);
+      });
+
+      document.getElementById("clear-btn").addEventListener("click", function () {
+        cache[mode] = "";
+        srcEl.value = "";
+        render();
+        srcEl.focus();
+      });
+
+      setMode("escape");
+    })();
+  </script>
+</body>
+</html>

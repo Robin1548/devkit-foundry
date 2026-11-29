@@ -38,3 +38,4 @@
 - [IPv4 CIDR Subnet Mask, Range & Host Count Calculator](https://tools.robinapi.top/tools/ip-cidr-subnet-calculator.html) (DevOps): Calculate network address, broadcast address, usable IP range, and wildcard masks from any CIDR block like 10.99.0.0/24.
 - [robots.txt & XML Sitemap Generator for AI/Search Bots](https://tools.robinapi.top/tools/robots-txt-sitemap-validator.html) (Web): Configure allow/disallow rules for Googlebot, Bingbot, GPTBot, and ClaudeBot and generate clean robots.txt files.
 - [Open Graph, Twitter Card & JSON-LD Meta Tag Generator](https://tools.robinapi.top/tools/og-meta-tags-preview-builder.html) (Web): Preview social share cards and generate copy-ready Open Graph, Twitter Card, and Schema.org JSON-LD markup.
+- [Multiline Prompt & Code to JSON String Escaper](https://tools.robinapi.top/tools/ai-prompt-json-escaper.html) (AI): Escape or unescape multiline LLM system prompts, code blocks, and quotes for safe JSON API payloads.

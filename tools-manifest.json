@@ -466,6 +466,20 @@
         "json"
       ],
       "createdAt": "2026-11-29"
+    },
+    {
+      "slug": "ai-prompt-json-escaper",
+      "title": "Multiline Prompt & Code to JSON String Escaper",
+      "description": "Escape or unescape multiline LLM system prompts, code blocks, and quotes for safe JSON API payloads.",
+      "category": "AI",
+      "tags": [
+        "ai",
+        "json",
+        "prompt",
+        "api",
+        "dev"
+      ],
+      "createdAt": "2026-11-29"
     }
   ]
 }

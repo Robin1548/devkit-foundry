@@ -1,0 +1,877 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>SQL Query Formatter &amp; Keyword Uppercase Beautifier — DevKit Foundry</title>
+  <meta name="description" content="Format messy SQL queries cleanly with indentation, keyword normalization, and instant clipboard copy. 100% client-side — your SQL never leaves the browser." />
+  <link rel="stylesheet" href="../assets/style.css" />
+  <script defer src="../assets/shared.js"></script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "SQL Query Formatter & Keyword Uppercase Beautifier",
+    "description": "Format messy SQL queries cleanly with indentation, keyword normalization, and instant clipboard copy.",
+    "applicationCategory": "DeveloperApplication",
+    "operatingSystem": "Any",
+    "browserRequirements": "Requires JavaScript",
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+  }
+  </script>
+  <style>
+    :root {
+      --sql-kw: #7dd3fc;
+      --sql-str: #86efac;
+      --sql-num: #fcd34d;
+      --sql-cmt: #71717a;
+      --sql-ident: #c4b5fd;
+    }
+    [data-theme="light"] {
+      --sql-kw: #0369a1;
+      --sql-str: #047857;
+      --sql-num: #b45309;
+      --sql-cmt: #71717a;
+      --sql-ident: #6d28d9;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: flex-end;
+      margin-bottom: 16px;
+    }
+    .toolbar .field { min-width: 150px; }
+    .toolbar .spacer { flex: 1 1 auto; }
+
+    .editor-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 16px;
+    }
+
+    #sql-in {
+      min-height: 320px;
+      height: 100%;
+      resize: vertical;
+      font-size: 13px;
+      line-height: 1.65;
+      tab-size: 2;
+      white-space: pre;
+      overflow: auto;
+    }
+
+    .out-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 6px;
+      min-height: 36px;
+    }
+
+    .tabs { display: flex; gap: 6px; }
+    .tab {
+      min-height: 30px;
+      padding: 0 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-2);
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.16s var(--ease);
+    }
+    .tab:hover { color: var(--text); border-color: var(--border-strong); }
+    .tab.active { color: var(--text); border-color: var(--border-strong); background: var(--surface-2); }
+
+    .sql-out {
+      margin: 0;
+      min-height: 320px;
+      max-height: 560px;
+      overflow: auto;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      line-height: 1.65;
+      tab-size: 2;
+      white-space: pre;
+    }
+    .diff-out { white-space: pre-wrap; word-break: break-word; padding: 10px; }
+    .tok-kw { color: var(--sql-kw); font-weight: 600; }
+    .tok-str { color: var(--sql-str); }
+    .tok-num { color: var(--sql-num); }
+    .tok-cmt { color: var(--sql-cmt); font-style: italic; }
+    .tok-ident { color: var(--sql-ident); }
+
+    .diff-row {
+      display: block;
+      padding: 1px 8px;
+      border-radius: 5px;
+      border-left: 3px solid transparent;
+    }
+    .diff-add { background: rgba(52, 211, 153, 0.12); color: var(--ok); border-left-color: var(--ok); }
+    .diff-del { background: rgba(248, 113, 113, 0.12); color: var(--err); border-left-color: var(--err); }
+    .diff-same { color: var(--text-3); border-left-color: transparent; }
+
+    .muted { color: var(--text-3); }
+    .hint { font-size: 12px; color: var(--text-3); margin-top: 10px; }
+    .diff-summary { font-size: 12px; color: var(--text-2); margin-bottom: 8px; }
+  </style>
+</head>
+<body>
+  <header id="site-header" class="topbar"></header>
+  <main class="container">
+    <section class="hero">
+      <span class="badge">Data · SQL</span>
+      <h1>SQL Query Formatter &amp; Keyword Uppercase Beautifier</h1>
+      <p>Paste messy SQL and get a clean, consistently indented query with normalized keywords. Compare original vs. formatted in a diff view, then copy with one click — everything runs locally in your browser.</p>
+    </section>
+
+    <section class="panel">
+      <div class="toolbar">
+        <div class="field">
+          <label class="label" for="opt-case">Keyword case</label>
+          <select id="opt-case" class="input">
+            <option value="upper" selected>UPPERCASE</option>
+            <option value="lower">lowercase</option>
+            <option value="preserve">Preserve as typed</option>
+          </select>
+        </div>
+        <div class="field">
+          <label class="label" for="opt-indent">Indent</label>
+          <select id="opt-indent" class="input">
+            <option value="2" selected>2 spaces</option>
+            <option value="4">4 spaces</option>
+            <option value="tab">Tab</option>
+          </select>
+        </div>
+        <div class="spacer"></div>
+        <button id="btn-sample" class="btn" type="button">Load sample</button>
+        <button id="btn-clear" class="btn" type="button">Clear</button>
+      </div>
+
+      <div class="editor-grid">
+        <div>
+          <label class="label" for="sql-in">Input SQL</label>
+          <textarea id="sql-in" class="input mono" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="SQL input"></textarea>
+        </div>
+        <div>
+          <div class="out-head">
+            <div class="tabs" role="tablist" aria-label="Output view">
+              <button class="tab active" type="button" role="tab" aria-selected="true" data-tab="formatted">Formatted</button>
+              <button class="tab" type="button" role="tab" aria-selected="false" data-tab="diff">Diff</button>
+            </div>
+            <button id="copy-sql" class="btn btn-primary" type="button">Copy SQL</button>
+          </div>
+          <div id="pane-formatted" role="tabpanel">
+            <pre id="sql-out" class="sql-out mono" aria-live="polite"></pre>
+          </div>
+          <div id="pane-diff" role="tabpanel" hidden>
+            <div id="sql-diff" class="sql-out diff-out mono"></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="sql-status" style="margin-top:14px;font-size:13.5px"></div>
+      <div id="sql-stats" class="stat-grid"></div>
+      <p class="hint">Nothing is uploaded. Formatting, highlighting and the diff are computed entirely in this tab.</p>
+    </section>
+
+    <section id="affiliate-slot" class="affiliate-slot" data-tags="sql,database,formatter,dev"></section>
+
+    <section class="faq">
+      <details open>
+        <summary>Does my SQL get sent to a server?</summary>
+        <p>No. The tokenizer, formatter and diff engine are plain JavaScript running in your browser. Your queries — including table names, credentials in connection strings or literal values — never leave the page, so it is safe for proprietary schemas.</p>
+      </details>
+      <details>
+        <summary>Which SQL dialects does the formatter understand?</summary>
+        <p>The tokenizer is dialect-agnostic: it understands standard SQL plus the common PostgreSQL, MySQL, SQLite and SQL Server constructs (double-quoted, backtick and bracket identifiers, <span class="mono">--</span> and <span class="mono">/* */</span> comments, dollar-free string literals with <span class="mono">''</span> escapes, <span class="mono">::</span> casts and <span class="mono">-&gt;&gt;</span> operators). String literals, comments and identifiers are preserved exactly; only reserved keywords are re-cased.</p>
+      </details>
+    </section>
+  </main>
+  <footer id="site-footer"></footer>
+
+  <script>
+  (function () {
+    "use strict";
+
+    /* ------------------------------------------------------------------ *
+     * 1. Vocabulary
+     * ------------------------------------------------------------------ */
+
+    const PHRASES = [
+      ["LEFT", "OUTER", "JOIN"], ["RIGHT", "OUTER", "JOIN"], ["FULL", "OUTER", "JOIN"],
+      ["LEFT", "JOIN"], ["RIGHT", "JOIN"], ["INNER", "JOIN"], ["OUTER", "JOIN"],
+      ["CROSS", "JOIN"], ["FULL", "JOIN"], ["NATURAL", "JOIN"],
+      ["SELECT", "DISTINCT"], ["GROUP", "BY"], ["ORDER", "BY"], ["PARTITION", "BY"],
+      ["UNION", "ALL"], ["UNION", "DISTINCT"], ["UNION", "DISTINCTROW"],
+      ["INSERT", "INTO"], ["DELETE", "FROM"], ["ON", "CONFLICT"], ["ON", "DUPLICATE", "KEY", "UPDATE"],
+      ["IS", "NOT", "NULL"], ["IS", "NULL"], ["IS", "NOT"], ["IS", "DISTINCT", "FROM"],
+      ["NOT", "IN"], ["NOT", "LIKE"], ["NOT", "ILIKE"], ["NOT", "EXISTS"],
+      ["NOT", "BETWEEN"], ["NOT", "NULL"], ["NOT", "DISTINCT"],
+      ["IF", "NOT", "EXISTS"], ["IF", "EXISTS"], ["OR", "REPLACE"],
+      ["CREATE", "TABLE"], ["CREATE", "INDEX"], ["CREATE", "VIEW"], ["CREATE", "UNIQUE", "INDEX"],
+      ["ALTER", "TABLE"], ["DROP", "TABLE"], ["DROP", "INDEX"], ["DROP", "VIEW"],
+      ["ADD", "COLUMN"], ["DROP", "COLUMN"], ["ALTER", "COLUMN"], ["RENAME", "COLUMN"],
+      ["PRIMARY", "KEY"], ["FOREIGN", "KEY"], ["UNIQUE", "INDEX"],
+      ["NULLS", "FIRST"], ["NULLS", "LAST"], ["WITH", "RECURSIVE"],
+      ["FETCH", "FIRST"], ["FETCH", "NEXT"], ["DO", "UPDATE"], ["DO", "NOTHING"],
+      ["EXPLAIN", "ANALYZE"], ["ORDER", "SIBLINGS"]
+    ];
+
+    const BASE_KEYWORDS = [
+      "SELECT", "FROM", "WHERE", "GROUP", "BY", "HAVING", "ORDER", "LIMIT", "OFFSET",
+      "DISTINCT", "AS", "AND", "OR", "NOT", "NULL", "IS", "IN", "LIKE", "ILIKE",
+      "BETWEEN", "EXISTS", "CASE", "WHEN", "THEN", "ELSE", "END", "ALL", "ANY", "SOME",
+      "JOIN", "LEFT", "RIGHT", "INNER", "OUTER", "FULL", "CROSS", "NATURAL", "ON", "USING",
+      "UNION", "EXCEPT", "INTERSECT", "INSERT", "INTO", "VALUES", "UPDATE", "SET",
+      "DELETE", "CREATE", "TABLE", "VIEW", "INDEX", "ALTER", "DROP", "TRUNCATE",
+      "PRIMARY", "FOREIGN", "KEY", "REFERENCES", "UNIQUE", "DEFAULT", "CHECK",
+      "CONSTRAINT", "WITH", "RECURSIVE", "RETURNING", "ASC", "DESC", "NULLS",
+      "FIRST", "LAST", "WINDOW", "OVER", "PARTITION", "ROWS", "RANGE", "GROUPS",
+      "PRECEDING", "FOLLOWING", "UNBOUNDED", "CURRENT", "ROW", "FILTER", "WITHIN",
+      "CAST", "TRUE", "FALSE", "REPLACE", "IF", "CONFLICT", "DO", "NOTHING",
+      "BEGIN", "COMMIT", "ROLLBACK", "TRANSACTION", "GRANT", "REVOKE", "EXPLAIN",
+      "ANALYZE", "COLUMN", "ADD", "RENAME", "SIBLINGS", "DUPLICATE", "TOP",
+      "FETCH", "NEXT", "ONLY", "LATERAL", "MATERIALIZED", "TEMP", "TEMPORARY",
+      "EXISTS", "ESCAPE", "COLLATE", "DISTINCTROW", "CASCADE", "RESTRICT", "USING"
+    ];
+
+    const KEYWORDS = new Set(BASE_KEYWORDS);
+    PHRASES.forEach(function (p) {
+      KEYWORDS.add(p.join(" "));
+      p.forEach(function (w) { KEYWORDS.add(w); });
+    });
+
+    const CLAUSE = new Set([
+      "SELECT", "SELECT DISTINCT", "FROM", "WHERE", "GROUP BY", "HAVING",
+      "ORDER BY", "LIMIT", "OFFSET", "FETCH FIRST", "FETCH NEXT",
+      "UNION", "UNION ALL", "UNION DISTINCT", "EXCEPT", "INTERSECT",
+      "WITH", "WITH RECURSIVE", "INSERT INTO", "VALUES", "UPDATE", "SET",
+      "DELETE FROM", "RETURNING", "ON CONFLICT", "WINDOW",
+      "JOIN", "LEFT JOIN", "RIGHT JOIN", "INNER JOIN", "OUTER JOIN", "FULL JOIN",
+      "FULL OUTER JOIN", "LEFT OUTER JOIN", "RIGHT OUTER JOIN", "CROSS JOIN",
+      "NATURAL JOIN", "ON", "USING",
+      "CREATE TABLE", "CREATE INDEX", "CREATE UNIQUE INDEX", "CREATE VIEW",
+      "ALTER TABLE", "DROP TABLE", "DROP INDEX", "DROP VIEW"
+    ]);
+
+    const LIST_OPEN = new Set([
+      "SELECT", "SELECT DISTINCT", "SET", "VALUES", "GROUP BY", "ORDER BY",
+      "RETURNING", "WITH", "WITH RECURSIVE"
+    ]);
+
+    const GROUP_TRIGGER = new Set(["WHERE", "AND", "OR", "ON", "HAVING", "WHEN"]);
+
+    const SPACE_BEFORE_PAREN = new Set([
+      "IN", "VALUES", "EXISTS", "SELECT", "AND", "OR", "ON", "BY", "AS",
+      "UNION", "ALL", "DISTINCT", "SET", "TABLE", "INTO", "THEN", "ELSE",
+      "WHEN", "CASE", "USING", "BETWEEN", "LIKE", "ILIKE", "RETURNING",
+      "HAVING", "WHERE", "FROM", "JOIN", "OVER", "FILTER", "LIMIT", "OFFSET",
+      "NOT", "INTO", "VIEW", "INDEX", "CHECK", "DEFAULT", "REFERENCES"
+    ]);
+
+    /* ------------------------------------------------------------------ *
+     * 2. Tokenizer
+     * ------------------------------------------------------------------ */
+
+    const NUM_RE = /0[xX][0-9a-fA-F]+|\d+(?:\.\d*)?(?:[eE][+-]?\d+)?|\.\d+(?:[eE][+-]?\d+)?/y;
+    const WORD_RE = /[A-Za-z_@:$#][A-Za-z0-9_$@:#]*/y;
+    const OP_RE = /::|->>|->|>=|<=|<>|!=|\|\||:=|=>|~|!~/y;
+
+    function tokenize(sql) {
+      const tokens = [];
+      const n = sql.length;
+      let i = 0;
+      let ws = false;
+
+      while (i < n) {
+        const ch = sql[i];
+
+        if (ch === " " || ch === "\t" || ch === "\n" || ch === "\r" || ch === "\f") {
+          ws = true;
+          i++;
+          continue;
+        }
+
+        let type;
+        let value;
+
+        if (ch === "-" && sql[i + 1] === "-") {
+          let j = i + 2;
+          while (j < n && sql[j] !== "\n") j++;
+          value = sql.slice(i, j).replace(/\s+$/, "");
+          type = "comment";
+          i = j;
+        } else if (ch === "/" && sql[i + 1] === "*") {
+          const end = sql.indexOf("*/", i + 2);
+          const j = end === -1 ? n : end + 2;
+          value = sql.slice(i, j).replace(/\s*\n\s*/g, " ");
+          type = "comment";
+          i = j;
+        } else if (ch === "'" || ch === '"' || ch === "`" || ch === "[") {
+          const q = ch === "[" ? "]" : ch;
+          let j = i + 1;
+          while (j < n) {
+            if (sql[j] === "\\" && q === "'") { j += 2; continue; }
+            if (sql[j] === q) {
+              if (sql[j + 1] === q && q !== "]") { j += 2; continue; }
+              j++;
+              break;
+            }
+            j++;
+          }
+          value = sql.slice(i, j);
+          type = q === "'" ? "string" : "ident";
+          i = j;
+        } else {
+          NUM_RE.lastIndex = i;
+          const nm = NUM_RE.exec(sql);
+          if (nm) {
+            value = nm[0];
+            type = "number";
+            i += value.length;
+          } else {
+            WORD_RE.lastIndex = i;
+            const wm = WORD_RE.exec(sql);
+            if (wm) {
+              value = wm[0];
+              type = "word";
+              i += value.length;
+            } else {
+              OP_RE.lastIndex = i;
+              const om = OP_RE.exec(sql);
+              if (om) {
+                value = om[0];
+                type = "op";
+                i += value.length;
+              } else {
+                value = ch;
+                type = "punct";
+                i++;
+              }
+            }
+          }
+        }
+
+        tokens.push({ type: type, value: value, ws: ws });
+        ws = false;
+      }
+
+      return tokens;
+    }
+
+    const PHRASES_SORTED = PHRASES.slice().sort(function (a, b) { return b.length - a.length; });
+
+    function combinePhrases(tokens) {
+      const out = [];
+      for (let i = 0; i < tokens.length; i++) {
+        const tok = tokens[i];
+        let matched = null;
+
+        if (tok.type === "word") {
+          for (let p = 0; p < PHRASES_SORTED.length; p++) {
+            const phrase = PHRASES_SORTED[p];
+            if (i + phrase.length > tokens.length) continue;
+            let ok = true;
+            for (let k = 0; k < phrase.length; k++) {
+              const t = tokens[i + k];
+              if (t.type !== "word" || t.value.toUpperCase() !== phrase[k]) { ok = false; break; }
+            }
+            if (ok) { matched = phrase; break; }
+          }
+        }
+
+        if (matched) {
+          out.push({ type: "word", value: matched.join(" "), ws: tok.ws });
+          i += matched.length - 1;
+        } else {
+          out.push(tok);
+        }
+      }
+      return out;
+    }
+
+    /* ------------------------------------------------------------------ *
+     * 3. Formatter
+     * ------------------------------------------------------------------ */
+
+    function formatSQL(tokens, opts) {
+      const indentUnit = opts.indentUnit;
+      const kwCase = opts.keywordCase;
+
+      const lines = [];
+      let line = "";
+      let lineIndent = 0;
+      let prev = null;
+
+      function makeRoot() {
+        return { indent: 0, listIndent: null, clauseIndent: 0, kind: "root", between: 0, openIndent: 0 };
+      }
+
+      const stack = [makeRoot()];
+      const caseStack = [];
+
+      function top() { return stack[stack.length - 1]; }
+      function pad(n) { return indentUnit.repeat(Math.max(0, n)); }
+
+      function flush() {
+        const text = line.replace(/\s+$/, "");
+        if (text) lines.push(pad(lineIndent) + text);
+        line = "";
+        prev = null;
+      }
+
+      function newline(level) {
+        flush();
+        lineIndent = Math.max(0, level);
+      }
+
+      function render(tok) {
+        if (tok.type === "word") {
+          const up = tok.value.toUpperCase();
+          if (KEYWORDS.has(up)) {
+            if (kwCase === "upper") return up;
+            if (kwCase === "lower") return tok.value.toLowerCase();
+          }
+        }
+        return tok.value;
+      }
+
+      function spaceBefore(tok) {
+        if (!prev) return false;
+        const pv = prev.value;
+        const pt = prev.type;
+
+        if (tok.type === "punct") {
+          if (tok.value === "," || tok.value === ";" || tok.value === ")" ||
+              tok.value === "." || tok.value === "]") return false;
+          if (tok.value === "(") {
+            if (pt === "word") {
+              if (SPACE_BEFORE_PAREN.has(pv.toUpperCase())) return true;
+              return !!tok.ws;
+            }
+            if (pt === "punct" && (pv === "(" || pv === "." || pv === "[")) return false;
+            return true;
+          }
+          return true;
+        }
+
+        if (tok.type === "op" && tok.value === "::") return false;
+        if (pt === "op" && pv === "::") return false;
+        if (pt === "punct" && (pv === "(" || pv === "." || pv === "[")) return false;
+        return true;
+      }
+
+      function push(tok) {
+        const text = render(tok);
+        if (!line) {
+          line = text;
+        } else {
+          line += (spaceBefore(tok) ? " " : "") + text;
+        }
+        prev = tok;
+      }
+
+      for (let i = 0; i < tokens.length; i++) {
+        const tok = tokens[i];
+        const up = tok.type === "word" ? tok.value.toUpperCase() : "";
+        const ctx = top();
+
+        if (tok.type === "comment") {
+          push(tok);
+          newline(lineIndent);
+          continue;
+        }
+
+        if (up === "CASE") {
+          push(tok);
+          caseStack.push({ caseIndent: lineIndent, clauseIndent: ctx.clauseIndent });
+          ctx.clauseIndent = lineIndent + 1;
+          continue;
+        }
+
+        if (up === "WHEN" || up === "ELSE") {
+          const c = caseStack[caseStack.length - 1];
+          newline(c ? c.caseIndent + 1 : ctx.clauseIndent);
+          push(tok);
+          continue;
+        }
+
+        if (up === "END" && caseStack.length) {
+          const c = caseStack.pop();
+          newline(c.caseIndent);
+          push(tok);
+          top().clauseIndent = c.clauseIndent;
+          continue;
+        }
+
+        if (up === "AND" || up === "OR") {
+          // "BETWEEN x AND y" — the AND belongs to the range, not the condition list.
+          if (up === "AND" && ctx.between > 0) {
+            ctx.between -= 1;
+            push(tok);
+            continue;
+          }
+          newline(ctx.clauseIndent + 1);
+          push(tok);
+          continue;
+        }
+
+        if (up === "BETWEEN" || up === "NOT BETWEEN") {
+          ctx.between += 1;
+          push(tok);
+          continue;
+        }
+
+        if (up && CLAUSE.has(up)) {
+          let indent = ctx.indent;
+          if (up === "ON" || up === "USING") indent = ctx.indent + 1;
+          newline(indent);
+          push(tok);
+          ctx.clauseIndent = indent;
+          if (LIST_OPEN.has(up)) {
+            ctx.listIndent = indent + 1;
+            newline(indent + 1);
+          } else {
+            ctx.listIndent = null;
+          }
+          continue;
+        }
+
+        if (tok.type === "punct" && tok.value === "(") {
+          const prevTok = prev;
+          const nextTok = tokens[i + 1];
+          const nextUp = nextTok && nextTok.type === "word" ? nextTok.value.toUpperCase() : "";
+
+          push(tok);
+
+          const isSubquery = nextUp === "SELECT" || nextUp === "SELECT DISTINCT" ||
+                             nextUp === "WITH" || nextUp === "WITH RECURSIVE";
+          const isGroup = !isSubquery && prevTok &&
+                          ((prevTok.type === "word" && GROUP_TRIGGER.has(prevTok.value.toUpperCase())) ||
+                           prevTok.type === "op");
+
+          if (isSubquery) {
+            stack.push({ indent: lineIndent + 1, listIndent: null, clauseIndent: lineIndent + 1, kind: "subquery", between: 0, openIndent: lineIndent });
+          } else if (isGroup) {
+            stack.push({ indent: lineIndent + 1, listIndent: null, clauseIndent: lineIndent, kind: "group", between: 0, openIndent: lineIndent });
+            newline(lineIndent + 1);
+          } else {
+            stack.push({ indent: ctx.indent, listIndent: null, clauseIndent: ctx.clauseIndent, kind: "call", between: 0, openIndent: lineIndent });
+          }
+          continue;
+        }
+
+        if (tok.type === "punct" && tok.value === ")") {
+          if (stack.length > 1) {
+            const popped = stack.pop();
+            if (popped.kind === "subquery" || popped.kind === "group") {
+              newline(popped.openIndent);
+            }
+            push(tok);
+          } else {
+            push(tok);
+          }
+          continue;
+        }
+
+        if (tok.type === "punct" && tok.value === ",") {
+          push(tok);
+          if (ctx.listIndent !== null) newline(ctx.listIndent);
+          continue;
+        }
+
+        if (tok.type === "punct" && tok.value === ";") {
+          push(tok);
+          flush();
+          lineIndent = 0;
+          stack.length = 1;
+          stack[0] = makeRoot();
+          caseStack.length = 0;
+          if (i < tokens.length - 1) lines.push("");
+          continue;
+        }
+
+        push(tok);
+      }
+
+      flush();
+
+      while (lines.length && lines[0].trim() === "") lines.shift();
+      while (lines.length && lines[lines.length - 1].trim() === "") lines.pop();
+
+      return lines.join("\n");
+    }
+
+    /* ------------------------------------------------------------------ *
+     * 4. Syntax highlighting
+     * ------------------------------------------------------------------ */
+
+    const HL_RE = /'(?:[^'\\]|\\.|'')*'|"(?:[^"\\]|\\.|"")*"|`[^`]*`|\[[^\]]*\]|--[^\n]*|\/\*[\s\S]*?\*\/|0[xX][0-9a-fA-F]+|\d+(?:\.\d*)?(?:[eE][+-]?\d+)?|[A-Za-z_@:$#][A-Za-z0-9_$@:#]*/g;
+
+    function esc(s) {
+      return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+
+    function highlight(text) {
+      let out = "";
+      let last = 0;
+      let m;
+      HL_RE.lastIndex = 0;
+
+      while ((m = HL_RE.exec(text)) !== null) {
+        if (m.index > last) out += esc(text.slice(last, m.index));
+        const v = m[0];
+        const c0 = v[0];
+        let cls = "";
+
+        if (c0 === "'") cls = "tok-str";
+        else if (c0 === '"' || c0 === "`" || c0 === "[") cls = "tok-ident";
+        else if (c0 === "-" && v[1] === "-") cls = "tok-cmt";
+        else if (c0 === "/" && v[1] === "*") cls = "tok-cmt";
+        else if (/[0-9]/.test(c0)) cls = "tok-num";
+        else if (KEYWORDS.has(v.toUpperCase())) cls = "tok-kw";
+
+        out += cls ? '<span class="' + cls + '">' + esc(v) + "</span>" : esc(v);
+        last = m.index + v.length;
+      }
+
+      out += esc(text.slice(last));
+      return out;
+    }
+
+    /* ------------------------------------------------------------------ *
+     * 5. Line diff (LCS)
+     * ------------------------------------------------------------------ */
+
+    function normalizeLine(s) {
+      return s.trim().replace(/\s+/g, " ").toLowerCase();
+    }
+
+    function diffLines(aText, bText) {
+      const a = aText.split("\n").map(normalizeLine).filter(Boolean);
+      const b = bText.split("\n").map(normalizeLine).filter(Boolean);
+
+      if (a.length * b.length > 250000) return null;
+
+      const n = a.length;
+      const m = b.length;
+      const dp = [];
+      for (let i = 0; i <= n; i++) dp.push(new Uint32Array(m + 1));
+
+      for (let i = n - 1; i >= 0; i--) {
+        for (let j = m - 1; j >= 0; j--) {
+          dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+        }
+      }
+
+      const rows = [];
+      let i = 0;
+      let j = 0;
+      while (i < n && j < m) {
+        if (a[i] === b[j]) { rows.push({ t: "same", v: a[i] }); i++; j++; }
+        else if (dp[i + 1][j] >= dp[i][j + 1]) { rows.push({ t: "del", v: a[i] }); i++; }
+        else { rows.push({ t: "add", v: b[j] }); j++; }
+      }
+      while (i < n) { rows.push({ t: "del", v: a[i] }); i++; }
+      while (j < m) { rows.push({ t: "add", v: b[j] }); j++; }
+
+      return rows;
+    }
+
+    /* ------------------------------------------------------------------ *
+     * 6. Wiring
+     * ------------------------------------------------------------------ */
+
+    const SAMPLE = [
+      "-- Monthly active buyers with revenue tier",
+      "select u.id, u.email, count(o.id) as orders,",
+      "  coalesce(sum(o.total), 0) as revenue,",
+      "  case when sum(o.total) > 1000 then 'vip' else 'standard' end as tier",
+      "from users u",
+      "left join orders o on o.user_id = u.id",
+      "where u.created_at >= '2024-01-01'",
+      "  and u.status = 'active'",
+      "  and o.status in ('paid', 'shipped')",
+      "group by u.id, u.email",
+      "having count(o.id) > 2",
+      "order by revenue desc",
+      "limit 25;"
+    ].join("\n");
+
+    const inputEl = document.getElementById("sql-in");
+    const outEl = document.getElementById("sql-out");
+    const diffEl = document.getElementById("sql-diff");
+    const statsEl = document.getElementById("sql-stats");
+    const statusEl = document.getElementById("sql-status");
+    const caseSel = document.getElementById("opt-case");
+    const indentSel = document.getElementById("opt-indent");
+
+    let currentOutput = "";
+    let frame = 0;
+
+    function signature(tokens) {
+      return tokens.map(function (t) {
+        return t.type === "word" ? t.value.toUpperCase() : t.value;
+      }).join(" ");
+    }
+
+    function statCard(label, value, sub) {
+      return '<div class="stat">' +
+        '<div class="stat-label">' + esc(label) + '</div>' +
+        '<div class="stat-value">' + esc(value) + '</div>' +
+        (sub ? '<div class="mono" style="font-size:11.5px;color:var(--text-3);margin-top:4px">' + esc(sub) + '</div>' : "") +
+        '</div>';
+    }
+
+    function renderDiff(source, formatted) {
+      const rows = diffLines(source, formatted);
+      if (rows === null) {
+        diffEl.innerHTML = '<span class="muted">Input is too large for a line diff. Reduce the query and try again.</span>';
+        return;
+      }
+      if (!rows.length) {
+        diffEl.innerHTML = '<span class="muted">Nothing to compare yet.</span>';
+        return;
+      }
+
+      let added = 0;
+      let removed = 0;
+      for (let i = 0; i < rows.length; i++) {
+        if (rows[i].t === "add") added++;
+        else if (rows[i].t === "del") removed++;
+      }
+
+      const LIMIT = 400;
+      const shown = rows.slice(0, LIMIT);
+      let html = '<div class="diff-summary">' + added + " added · " + removed +
+        " removed · " + rows.length + " rows compared (case and spacing ignored)</div>";
+
+      for (let i = 0; i < shown.length; i++) {
+        const r = shown[i];
+        const prefix = r.t === "add" ? "+ " : r.t === "del" ? "- " : "  ";
+        html += '<span class="diff-row diff-' + r.t + '">' + esc(prefix + r.v) + "</span>";
+      }
+      if (rows.length > LIMIT) {
+        html += '<span class="diff-row diff-same">… ' + (rows.length - LIMIT) + " more rows</span>";
+      }
+      diffEl.innerHTML = html;
+    }
+
+    function run() {
+      const source = inputEl.value;
+
+      if (!source.trim()) {
+        currentOutput = "";
+        outEl.innerHTML = '<span class="muted">Formatted SQL will appear here.</span>';
+        diffEl.innerHTML = '<span class="muted">Nothing to compare yet.</span>';
+        statsEl.innerHTML = "";
+        statusEl.innerHTML = "";
+        return;
+      }
+
+      const opts = {
+        keywordCase: caseSel.value,
+        indentUnit: indentSel.value === "tab" ? "\t" : new Array(Number(indentSel.value) + 1).join(" ")
+      };
+
+      const tokens = combinePhrases(tokenize(source));
+      const formatted = formatSQL(tokens, opts);
+      currentOutput = formatted;
+
+      outEl.innerHTML = highlight(formatted);
+
+      const formattedTokens = combinePhrases(tokenize(formatted));
+      const sameLogic = signature(tokens) === signature(formattedTokens);
+
+      if (sameLogic) {
+        statusEl.innerHTML = '<span class="status-ok">✓ Formatting only — the token stream is identical to your input.</span>';
+      } else {
+        statusEl.innerHTML = '<span class="status-err">⚠ Token stream changed while formatting. Please double-check the output before running it.</span>';
+      }
+
+      const kwCount = tokens.filter(function (t) {
+        return t.type === "word" && KEYWORDS.has(t.value.toUpperCase());
+      }).length;
+
+      let statements = tokens.filter(function (t) { return t.type === "punct" && t.value === ";"; }).length;
+      if (tokens.length && !(tokens[tokens.length - 1].type === "punct" && tokens[tokens.length - 1].value === ";")) {
+        statements += 1;
+      }
+
+      const outLines = formatted ? formatted.split("\n").length : 0;
+
+      statsEl.innerHTML = [
+        statCard("Statements", String(statements)),
+        statCard("Output lines", String(outLines)),
+        statCard("Keywords", String(kwCount)),
+        statCard("Tokens", String(tokens.length)),
+        statCard("Size", formatted.length.toLocaleString() + " B", "from " + source.length.toLocaleString() + " B")
+      ].join("");
+
+      renderDiff(source, formatted);
+    }
+
+    function scheduleRun() {
+      if (frame) cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(function () {
+        frame = 0;
+        run();
+      });
+    }
+
+    inputEl.addEventListener("input", scheduleRun);
+    caseSel.addEventListener("change", run);
+    indentSel.addEventListener("change", run);
+
+    document.getElementById("btn-sample").addEventListener("click", function () {
+      inputEl.value = SAMPLE;
+      run();
+    });
+
+    document.getElementById("btn-clear").addEventListener("click", function () {
+      inputEl.value = "";
+      run();
+      inputEl.focus();
+    });
+
+    document.getElementById("copy-sql").addEventListener("click", function (e) {
+      if (!currentOutput) {
+        const btn = e.currentTarget;
+        const old = btn.textContent;
+        btn.textContent = "Nothing to copy";
+        setTimeout(function () { btn.textContent = old; }, 1200);
+        return;
+      }
+      window.DFCopy(currentOutput, e.currentTarget);
+    });
+
+    const tabs = Array.prototype.slice.call(document.querySelectorAll(".tab"));
+    tabs.forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        tabs.forEach(function (b) {
+          const active = b === btn;
+          b.classList.toggle("active", active);
+          b.setAttribute("aria-selected", active ? "true" : "false");
+        });
+        document.getElementById("pane-formatted").hidden = btn.dataset.tab !== "formatted";
+        document.getElementById("pane-diff").hidden = btn.dataset.tab !== "diff";
+      });
+    });
+
+    inputEl.value = SAMPLE;
+    run();
+  })();
+  </script>
+</body>
+</html>

@@ -167,6 +167,19 @@
         "yaml"
       ],
       "createdAt": "2026-11-29"
+    },
+    {
+      "slug": "sql-formatter-and-diff",
+      "title": "SQL Query Formatter & Keyword Uppercase Beautifier",
+      "description": "Format messy SQL queries cleanly with indentation, keyword normalization, and instant clipboard copy.",
+      "category": "Data",
+      "tags": [
+        "sql",
+        "database",
+        "formatter",
+        "dev"
+      ],
+      "createdAt": "2026-11-29"
     }
   ]
 }

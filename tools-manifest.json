@@ -100,6 +100,19 @@
         "dev"
       ],
       "createdAt": "2026-11-29"
+    },
+    {
+      "slug": "chmod-permission-calculator",
+      "title": "Linux chmod Octal & Symbolic Permission Calculator",
+      "description": "Interactive UNIX file permission matrix converting rwx checkboxes to octal chmod commands (e.g. 755, 644, 600).",
+      "category": "DevOps",
+      "tags": [
+        "linux",
+        "chmod",
+        "devops",
+        "infra"
+      ],
+      "createdAt": "2026-11-29"
     }
   ]
 }

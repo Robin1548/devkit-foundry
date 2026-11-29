@@ -1,0 +1,793 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Linux chmod Octal &amp; Symbolic Permission Calculator — DevKit Foundry</title>
+  <meta name="description" content="Interactive UNIX file permission matrix converting rwx checkboxes to octal chmod commands (e.g. 755, 644, 600). Supports setuid, setgid, sticky bits, symbolic modes, and copy-ready commands." />
+  <link rel="stylesheet" href="../assets/style.css" />
+  <script defer src="../assets/shared.js"></script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "Linux chmod Octal & Symbolic Permission Calculator",
+    "description": "Interactive UNIX file permission matrix converting rwx checkboxes to octal chmod commands (e.g. 755, 644, 600).",
+    "applicationCategory": "DeveloperApplication",
+    "operatingSystem": "Any",
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+  }
+  </script>
+  <style>
+    .perm-wrap { overflow-x: auto; }
+    .perm-table {
+      width: 100%;
+      min-width: 460px;
+      border-collapse: separate;
+      border-spacing: 0;
+    }
+    .perm-table thead th {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-2);
+      padding: 8px;
+      border-bottom: 1px solid var(--border);
+      text-align: center;
+    }
+    .perm-table thead th:first-child { text-align: left; }
+    .perm-table tbody th {
+      text-align: left;
+      font-weight: 500;
+      font-size: 13.5px;
+      color: var(--text);
+      padding: 6px 8px 6px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .perm-table tbody td {
+      padding: 6px 8px;
+      border-bottom: 1px solid var(--border);
+      text-align: center;
+    }
+    .perm-table tbody tr:last-child th,
+    .perm-table tbody tr:last-child td { border-bottom: none; }
+    .matrix-btn {
+      background: none;
+      border: 0;
+      color: inherit;
+      font: inherit;
+      cursor: pointer;
+      padding: 4px 8px;
+      border-radius: 6px;
+      transition: background 0.16s var(--ease), color 0.16s var(--ease);
+    }
+    .matrix-btn:hover { background: var(--surface-2); color: var(--text); }
+    .matrix-btn:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+    .perm-cell {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      padding: 3px 0;
+      cursor: pointer;
+    }
+    .perm-check {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: 0;
+      opacity: 0;
+      pointer-events: none;
+    }
+    .check-visual {
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface-2);
+      display: grid;
+      place-items: center;
+      transition: background 0.16s var(--ease), border-color 0.16s var(--ease), transform 0.16s var(--ease);
+    }
+    .perm-cell:hover .check-visual { border-color: var(--text-3); }
+    .perm-cell:active .check-visual { transform: scale(0.94); }
+    .check-visual::after {
+      content: "";
+      width: 12px;
+      height: 12px;
+      background: var(--accent-ink);
+      opacity: 0;
+      transform: scale(0.5);
+      transition: opacity 0.14s var(--ease), transform 0.14s var(--ease);
+      -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 12l5 5L20 6'/%3E%3C/svg%3E") center / 12px 12px no-repeat;
+      mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 12l5 5L20 6'/%3E%3C/svg%3E") center / 12px 12px no-repeat;
+    }
+    .perm-check:checked + .check-visual {
+      background: var(--text);
+      border-color: var(--text);
+    }
+    .perm-check:checked + .check-visual::after { opacity: 1; transform: scale(1); }
+    .perm-check:focus-visible + .check-visual {
+      outline: 2px solid var(--text);
+      outline-offset: 2px;
+    }
+    .digit {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 17px;
+      font-weight: 600;
+      color: var(--text);
+    }
+    .special-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 16px;
+    }
+    .special-opt {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-2);
+      font-size: 12.5px;
+      cursor: pointer;
+      user-select: none;
+      transition: border-color 0.16s var(--ease), background 0.16s var(--ease), color 0.16s var(--ease);
+    }
+    .special-opt:hover { border-color: var(--border-strong); color: var(--text); }
+    .special-opt.active {
+      border-color: var(--border-strong);
+      background: var(--surface-2);
+      color: var(--text);
+    }
+    .special-opt .check-visual { width: 16px; height: 16px; border-radius: 5px; }
+    .special-opt .check-visual::after { width: 10px; height: 10px; -webkit-mask-size: 10px 10px; mask-size: 10px 10px; }
+    .octal-value {
+      font-size: 34px;
+      letter-spacing: 0.02em;
+      line-height: 1.15;
+    }
+    .perm-desc {
+      margin-top: 14px;
+      font-size: 13px;
+      color: var(--text-2);
+      line-height: 1.7;
+    }
+    .note {
+      display: flex;
+      gap: 8px;
+      align-items: flex-start;
+      margin-top: 8px;
+      padding: 8px 11px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text-2);
+      font-size: 12.5px;
+    }
+    .note.warn {
+      color: var(--warn);
+      border-color: color-mix(in srgb, var(--warn) 35%, transparent);
+      background: color-mix(in srgb, var(--warn) 8%, var(--surface-2));
+    }
+    .cmd-line {
+      display: flex;
+      gap: 8px;
+      align-items: stretch;
+      margin-top: 8px;
+    }
+    .cmd {
+      flex: 1;
+      min-width: 0;
+      margin: 0;
+      padding: 11px 14px;
+      display: flex;
+      align-items: center;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 13px;
+      white-space: nowrap;
+      overflow-x: auto;
+    }
+    .cmd .prompt { color: var(--text-3); margin-right: 8px; user-select: none; }
+    .section-title {
+      margin: 22px 0 0;
+      font-size: 14px;
+      letter-spacing: -0.01em;
+    }
+    @media (max-width: 520px) {
+      .cmd-line { flex-direction: column; }
+      .cmd-line .btn { align-self: flex-start; }
+      .octal-value { font-size: 30px; }
+    }
+  </style>
+</head>
+<body>
+  <header id="site-header" class="topbar"></header>
+  <main class="container">
+    <section class="hero">
+      <span class="badge">DevOps · Linux</span>
+      <h1>Linux chmod Octal &amp; Symbolic Permission Calculator</h1>
+      <p>Toggle read, write, and execute bits for owner, group, and others to get the exact octal mode, symbolic string, and copy-ready <span class="mono">chmod</span> command. Everything runs locally in your browser.</p>
+    </section>
+
+    <section class="panel">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px">
+        <span class="label" style="margin:0">Permission matrix</span>
+        <div class="chip-row" id="type-toggle" role="group" aria-label="File type">
+          <button class="chip active" type="button" data-type="dir" aria-pressed="true">Directory</button>
+          <button class="chip" type="button" data-type="file" aria-pressed="false">File</button>
+        </div>
+      </div>
+
+      <div class="perm-wrap">
+        <table class="perm-table">
+          <thead>
+            <tr>
+              <th scope="col">Class</th>
+              <th scope="col"><button class="matrix-btn" type="button" data-col="r" title="Toggle read for all classes">Read <span class="mono">4</span></button></th>
+              <th scope="col"><button class="matrix-btn" type="button" data-col="w" title="Toggle write for all classes">Write <span class="mono">2</span></button></th>
+              <th scope="col"><button class="matrix-btn" type="button" data-col="x" title="Toggle execute for all classes">Execute <span class="mono">1</span></button></th>
+              <th scope="col">Octal</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row"><button class="matrix-btn" type="button" data-row="owner" title="Toggle all owner permissions">Owner (u)</button></th>
+              <td><label class="perm-cell"><input class="perm-check" type="checkbox" data-class="owner" data-perm="r" aria-label="Owner read" checked /><span class="check-visual" aria-hidden="true"></span></label></td>
+              <td><label class="perm-cell"><input class="perm-check" type="checkbox" data-class="owner" data-perm="w" aria-label="Owner write" checked /><span class="check-visual" aria-hidden="true"></span></label></td>
+              <td><label class="perm-cell"><input class="perm-check" type="checkbox" data-class="owner" data-perm="x" aria-label="Owner execute" checked /><span class="check-visual" aria-hidden="true"></span></label></td>
+              <td><span class="digit" id="digit-owner">7</span></td>
+            </tr>
+            <tr>
+              <th scope="row"><button class="matrix-btn" type="button" data-row="group" title="Toggle all group permissions">Group (g)</button></th>
+              <td><label class="perm-cell"><input class="perm-check" type="checkbox" data-class="group" data-perm="r" aria-label="Group read" checked /><span class="check-visual" aria-hidden="true"></span></label></td>
+              <td><label class="perm-cell"><input class="perm-check" type="checkbox" data-class="group" data-perm="w" aria-label="Group write" /><span class="check-visual" aria-hidden="true"></span></label></td>
+              <td><label class="perm-cell"><input class="perm-check" type="checkbox" data-class="group" data-perm="x" aria-label="Group execute" checked /><span class="check-visual" aria-hidden="true"></span></label></td>
+              <td><span class="digit" id="digit-group">5</span></td>
+            </tr>
+            <tr>
+              <th scope="row"><button class="matrix-btn" type="button" data-row="others" title="Toggle all others permissions">Others (o)</button></th>
+              <td><label class="perm-cell"><input class="perm-check" type="checkbox" data-class="others" data-perm="r" aria-label="Others read" checked /><span class="check-visual" aria-hidden="true"></span></label></td>
+              <td><label class="perm-cell"><input class="perm-check" type="checkbox" data-class="others" data-perm="w" aria-label="Others write" /><span class="check-visual" aria-hidden="true"></span></label></td>
+              <td><label class="perm-cell"><input class="perm-check" type="checkbox" data-class="others" data-perm="x" aria-label="Others execute" checked /><span class="check-visual" aria-hidden="true"></span></label></td>
+              <td><span class="digit" id="digit-others">5</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="special-row">
+        <label class="special-opt" id="opt-setuid">
+          <input class="perm-check" type="checkbox" id="setuid" />
+          <span class="check-visual" aria-hidden="true"></span>
+          <span>setuid <span class="mono" style="color:var(--text-3)">4000</span></span>
+        </label>
+        <label class="special-opt" id="opt-setgid">
+          <input class="perm-check" type="checkbox" id="setgid" />
+          <span class="check-visual" aria-hidden="true"></span>
+          <span>setgid <span class="mono" style="color:var(--text-3)">2000</span></span>
+        </label>
+        <label class="special-opt" id="opt-sticky">
+          <input class="perm-check" type="checkbox" id="sticky" />
+          <span class="check-visual" aria-hidden="true"></span>
+          <span>sticky <span class="mono" style="color:var(--text-3)">1000</span></span>
+        </label>
+      </div>
+
+      <div style="margin-top:18px">
+        <span class="label">Common modes</span>
+        <div class="chip-row" id="presets"></div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="stat-grid" style="margin-top:0">
+        <div class="stat">
+          <div class="stat-label">Octal mode</div>
+          <div class="stat-value octal-value" id="octal-main" aria-live="polite">755</div>
+          <div class="stat-label" id="octal-padded" style="margin:6px 0 0">4-digit form: 0755</div>
+          <button class="btn" id="copy-octal" type="button" style="margin-top:10px">Copy octal</button>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Symbolic mode</div>
+          <div class="mono" id="symbolic-main" style="font-size:20px;font-weight:600;word-break:break-all">drwxr-xr-x</div>
+          <div class="stat-label" id="type-label" style="margin:6px 0 0">Directory</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Per-class digits</div>
+          <div class="mono" id="class-digits" style="font-size:20px;font-weight:600">u=7 g=5 o=5</div>
+          <div class="stat-label" id="special-label" style="margin:6px 0 0">No special bits</div>
+        </div>
+      </div>
+
+      <div class="perm-desc" id="perm-desc"></div>
+      <div id="notes"></div>
+
+      <h2 class="section-title">Generated commands</h2>
+      <label class="label" for="path-input" style="margin-top:10px">Target path</label>
+      <input id="path-input" class="input mono" type="text" value="/var/www/app" spellcheck="false" autocomplete="off" />
+
+      <div class="label" style="margin-top:14px">Numeric (octal)</div>
+      <div class="cmd-line">
+        <code class="cmd" id="cmd-num"><span class="prompt">$</span><span id="cmd-num-text">chmod 755 /var/www/app</span></code>
+        <button class="btn btn-primary" id="copy-num" type="button">Copy</button>
+      </div>
+
+      <div class="label" style="margin-top:14px">Symbolic</div>
+      <div class="cmd-line">
+        <code class="cmd" id="cmd-sym"><span class="prompt">$</span><span id="cmd-sym-text">chmod u=rwx,g=rx,o=rx /var/www/app</span></code>
+        <button class="btn" id="copy-sym" type="button">Copy</button>
+      </div>
+    </section>
+
+    <section class="panel">
+      <label class="label" for="import-input">Load a mode from octal or symbolic notation</label>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <input id="import-input" class="input mono" style="flex:1;min-width:220px" type="text" placeholder="755, 0644, 4755, rwxr-xr-x, u=rwx,g=rx,o=rx" spellcheck="false" autocomplete="off" />
+        <button class="btn" id="apply-mode" type="button">Apply mode</button>
+      </div>
+      <div id="import-status" class="label" style="margin-top:10px" role="status">Accepts 3–4 digit octal, 9-character symbolic strings, or comma-separated u/g/o clauses.</div>
+    </section>
+
+    <section id="affiliate-slot" class="affiliate-slot" data-tags="linux,chmod,devops,infra"></section>
+
+    <section class="faq">
+      <details open>
+        <summary>How do I read a chmod mode like 755?</summary>
+        <p>Each digit represents one class: owner, group, then others. Add the values of the granted bits — read = 4, write = 2, execute = 1 — so 7 is rwx (4+2+1), 5 is r-x (4+1), and 6 is rw- (4+2). A leading fourth digit encodes setuid (4), setgid (2), and sticky (1).</p>
+      </details>
+      <details>
+        <summary>What do setuid, setgid, and sticky actually do?</summary>
+        <p>setuid makes an executable run with the file owner's privileges, while setgid does the same for the group and makes new files in a directory inherit its group. The sticky bit on a directory (like /tmp) lets only a file's owner, the directory owner, or root delete or rename its entries. These are powerful — audit them before enabling.</p>
+      </details>
+    </section>
+  </main>
+  <footer id="site-footer"></footer>
+
+  <script>
+    "use strict";
+
+    const PRESETS = [
+      { label: "644 · file", mode: "644" },
+      { label: "600 · private", mode: "600" },
+      { label: "755 · dir/exec", mode: "755" },
+      { label: "700 · private dir", mode: "700" },
+      { label: "775 · group write", mode: "775" },
+      { label: "640 · group read", mode: "640" },
+      { label: "444 · read-only", mode: "444" },
+      { label: "777 · full access", mode: "777" }
+    ];
+
+    const state = {
+      owner: { r: true, w: true, x: true },
+      group: { r: true, w: false, x: true },
+      others: { r: true, w: false, x: true },
+      setuid: false,
+      setgid: false,
+      sticky: false,
+      type: "dir",
+      path: "/var/www/app"
+    };
+
+    const octalMain = document.getElementById("octal-main");
+    const octalPadded = document.getElementById("octal-padded");
+    const symbolicMain = document.getElementById("symbolic-main");
+    const typeLabel = document.getElementById("type-label");
+    const classDigits = document.getElementById("class-digits");
+    const specialLabel = document.getElementById("special-label");
+    const permDesc = document.getElementById("perm-desc");
+    const notesEl = document.getElementById("notes");
+    const cmdNumText = document.getElementById("cmd-num-text");
+    const cmdSymText = document.getElementById("cmd-sym-text");
+    const pathInput = document.getElementById("path-input");
+    const importInput = document.getElementById("import-input");
+    const importStatus = document.getElementById("import-status");
+    const presetsEl = document.getElementById("presets");
+
+    function classDigit(c) {
+      return (c.r ? 4 : 0) + (c.w ? 2 : 0) + (c.x ? 1 : 0);
+    }
+
+    function classSymbol(c) {
+      return (c.r ? "r" : "") + (c.w ? "w" : "") + (c.x ? "x" : "");
+    }
+
+    function triplet(c, special) {
+      const r = c.r ? "r" : "-";
+      const w = c.w ? "w" : "-";
+      let x;
+      if (special === "setuid" || special === "setgid") x = c.x ? "s" : "S";
+      else if (special === "sticky") x = c.x ? "t" : "T";
+      else x = c.x ? "x" : "-";
+      return r + w + x;
+    }
+
+    function quotePath(raw) {
+      const p = (raw || "").trim() || ".";
+      if (/^[A-Za-z0-9_@%+=:,./-]+$/.test(p)) return p;
+      return "'" + p.replace(/'/g, "'\\''") + "'";
+    }
+
+    function compute() {
+      const o = classDigit(state.owner);
+      const g = classDigit(state.group);
+      const ot = classDigit(state.others);
+      const specialDigit = (state.setuid ? 4 : 0) + (state.setgid ? 2 : 0) + (state.sticky ? 1 : 0);
+      const octal = (specialDigit ? String(specialDigit) : "") + o + g + ot;
+      const padded = "0" + o + g + ot;
+      const typeChar = state.type === "dir" ? "d" : "-";
+      const symbolic = typeChar +
+        triplet(state.owner, state.setuid ? "setuid" : "") +
+        triplet(state.group, state.setgid ? "setgid" : "") +
+        triplet(state.others, state.sticky ? "sticky" : "");
+      const path = quotePath(state.path);
+
+      let symbolicMode = "u=" + classSymbol(state.owner) +
+        ",g=" + classSymbol(state.group) +
+        ",o=" + classSymbol(state.others);
+      if (state.setuid) symbolicMode += ",u+s";
+      if (state.setgid) symbolicMode += ",g+s";
+      if (state.sticky) symbolicMode += ",o+t";
+
+      return {
+        o: o,
+        g: g,
+        ot: ot,
+        specialDigit: specialDigit,
+        octal: octal,
+        padded: padded,
+        symbolic: symbolic,
+        numericCmd: "chmod " + octal + " " + path,
+        symbolicCmd: "chmod " + symbolicMode + " " + path
+      };
+    }
+
+    function describe(c) {
+      const parts = [];
+      if (c.r) parts.push("read");
+      if (c.w) parts.push("write");
+      if (c.x) parts.push("execute");
+      return parts.length ? parts.join(", ") : "no access";
+    }
+
+    function renderNotes(mode) {
+      const notes = [];
+      if (state.others.w) {
+        notes.push({ warn: true, text: "World-writable: others can create, modify, or delete content here. Avoid this on shared or sensitive paths." });
+      }
+      if (mode.octal === "777") {
+        notes.push({ warn: true, text: "777 grants full read, write, and execute access to every user on the system." });
+      }
+      if (state.setuid) {
+        notes.push({ warn: true, text: "setuid is enabled: the executable runs with the file owner's privileges. Audit this carefully." });
+      }
+      if (state.setgid) {
+        notes.push({ warn: false, text: "setgid is enabled: executables run with the file's group privileges, and new directory entries inherit that group." });
+      }
+      if (state.sticky) {
+        notes.push({ warn: false, text: "sticky is enabled: only a file's owner, the directory owner, or root can delete or rename entries." });
+      }
+      notesEl.innerHTML = "";
+      notes.forEach(function (n) {
+        const div = document.createElement("div");
+        div.className = "note" + (n.warn ? " warn" : "");
+        div.textContent = n.text;
+        notesEl.appendChild(div);
+      });
+    }
+
+    function render() {
+      document.querySelectorAll(".perm-check[data-class]").forEach(function (cb) {
+        cb.checked = Boolean(state[cb.dataset.class][cb.dataset.perm]);
+      });
+      document.getElementById("setuid").checked = state.setuid;
+      document.getElementById("setgid").checked = state.setgid;
+      document.getElementById("sticky").checked = state.sticky;
+      document.getElementById("opt-setuid").classList.toggle("active", state.setuid);
+      document.getElementById("opt-setgid").classList.toggle("active", state.setgid);
+      document.getElementById("opt-sticky").classList.toggle("active", state.sticky);
+
+      const mode = compute();
+
+      document.getElementById("digit-owner").textContent = mode.o;
+      document.getElementById("digit-group").textContent = mode.g;
+      document.getElementById("digit-others").textContent = mode.ot;
+
+      octalMain.textContent = mode.octal;
+      octalPadded.textContent = "4-digit form: " + mode.padded;
+      symbolicMain.textContent = mode.symbolic;
+      typeLabel.textContent = state.type === "dir" ? "Directory" : "Regular file";
+      classDigits.textContent = "u=" + mode.o + " g=" + mode.g + " o=" + mode.ot;
+
+      const specials = [];
+      if (state.setuid) specials.push("setuid");
+      if (state.setgid) specials.push("setgid");
+      if (state.sticky) specials.push("sticky");
+      specialLabel.textContent = specials.length ? specials.join(" + ") : "No special bits";
+
+      permDesc.textContent =
+        "Owner: " + describe(state.owner) + " · Group: " + describe(state.group) +
+        " · Others: " + describe(state.others);
+
+      renderNotes(mode);
+
+      cmdNumText.textContent = mode.numericCmd;
+      cmdSymText.textContent = mode.symbolicCmd;
+
+      document.querySelectorAll("#type-toggle button").forEach(function (btn) {
+        const active = btn.dataset.type === state.type;
+        btn.classList.toggle("active", active);
+        btn.setAttribute("aria-pressed", active ? "true" : "false");
+      });
+
+      presetsEl.querySelectorAll("button").forEach(function (btn) {
+        btn.classList.toggle("active", btn.dataset.mode === mode.octal);
+      });
+    }
+
+    function applyParsed(parsed) {
+      if (!parsed) return false;
+      state.owner = parsed.owner;
+      state.group = parsed.group;
+      state.others = parsed.others;
+      state.setuid = parsed.setuid;
+      state.setgid = parsed.setgid;
+      state.sticky = parsed.sticky;
+      if (parsed.type) state.type = parsed.type;
+      return true;
+    }
+
+    function bits(n) {
+      return { r: Boolean(n & 4), w: Boolean(n & 2), x: Boolean(n & 1) };
+    }
+
+    function parseTriplet(t, kind) {
+      if (!/^[r-][w-][xstST-]$/.test(t)) return null;
+      const res = { r: t[0] === "r", w: t[1] === "w", x: false };
+      const xChar = t[2];
+      let special = false;
+
+      if (xChar === "x") {
+        res.x = true;
+      } else if (xChar === "-") {
+        res.x = false;
+      } else if (xChar === "s" || xChar === "S") {
+        if (kind !== "owner" && kind !== "group") return null;
+        res.x = xChar === "s";
+        special = true;
+      } else if (xChar === "t" || xChar === "T") {
+        if (kind !== "others") return null;
+        res.x = xChar === "t";
+        special = true;
+      } else {
+        return null;
+      }
+      return { perm: res, special: special };
+    }
+
+    function parseSymbolicClauses(raw) {
+      const next = {
+        owner: { r: state.owner.r, w: state.owner.w, x: state.owner.x },
+        group: { r: state.group.r, w: state.group.w, x: state.group.x },
+        others: { r: state.others.r, w: state.others.w, x: state.others.x },
+        setuid: state.setuid,
+        setgid: state.setgid,
+        sticky: state.sticky
+      };
+
+      for (const clause of raw.split(",")) {
+        const m = clause.trim().match(/^([ugoa]*)([=+-])([rwxXst]*)$/);
+        if (!m) return null;
+        const targetStr = m[1] || "a";
+        const op = m[2];
+        const perms = m[3];
+        const targets = new Set();
+        if (targetStr.indexOf("a") !== -1) {
+          targets.add("owner");
+          targets.add("group");
+          targets.add("others");
+        }
+        if (targetStr.indexOf("u") !== -1) targets.add("owner");
+        if (targetStr.indexOf("g") !== -1) targets.add("group");
+        if (targetStr.indexOf("o") !== -1) targets.add("others");
+        if (targets.size === 0) return null;
+
+        if (op === "=") {
+          targets.forEach(function (t) {
+            next[t].r = perms.indexOf("r") !== -1;
+            next[t].w = perms.indexOf("w") !== -1;
+            next[t].x = perms.indexOf("x") !== -1 || perms.indexOf("X") !== -1;
+          });
+          if (targets.has("owner")) next.setuid = perms.indexOf("s") !== -1;
+          if (targets.has("group")) next.setgid = perms.indexOf("s") !== -1;
+          if (targets.has("others")) next.sticky = perms.indexOf("t") !== -1;
+        } else {
+          const on = op === "+";
+          if (perms.indexOf("r") !== -1) targets.forEach(function (t) { next[t].r = on; });
+          if (perms.indexOf("w") !== -1) targets.forEach(function (t) { next[t].w = on; });
+          if (perms.indexOf("x") !== -1 || perms.indexOf("X") !== -1) targets.forEach(function (t) { next[t].x = on; });
+          if (perms.indexOf("s") !== -1) {
+            if (targets.has("owner")) next.setuid = on;
+            if (targets.has("group")) next.setgid = on;
+          }
+          if (perms.indexOf("t") !== -1 && targets.has("others")) next.sticky = on;
+        }
+      }
+
+      return {
+        owner: next.owner,
+        group: next.group,
+        others: next.others,
+        setuid: next.setuid,
+        setgid: next.setgid,
+        sticky: next.sticky
+      };
+    }
+
+    function parseMode(raw) {
+      const str = (raw || "").trim();
+      if (!str) return null;
+
+      if (/^[0-7]{3,4}$/.test(str)) {
+        let digits = str;
+        if (digits.length === 4 && digits[0] === "0") digits = digits.slice(1);
+        const four = digits.length === 4 ? digits : "0" + digits;
+        const specialDigit = Number(four[0]);
+        return {
+          owner: bits(Number(four[1])),
+          group: bits(Number(four[2])),
+          others: bits(Number(four[3])),
+          setuid: Boolean(specialDigit & 4),
+          setgid: Boolean(specialDigit & 2),
+          sticky: Boolean(specialDigit & 1)
+        };
+      }
+
+      const sym = str.match(/^([-dl])?([rwxstST-]{9})$/);
+      if (sym) {
+        const chars = sym[2];
+        const o = parseTriplet(chars.slice(0, 3), "owner");
+        const g = parseTriplet(chars.slice(3, 6), "group");
+        const ot = parseTriplet(chars.slice(6, 9), "others");
+        if (!o || !g || !ot) return null;
+        const result = {
+          owner: o.perm,
+          group: g.perm,
+          others: ot.perm,
+          setuid: o.special,
+          setgid: g.special,
+          sticky: ot.special
+        };
+        if (sym[1] === "d") result.type = "dir";
+        else if (sym[1] === "-") result.type = "file";
+        return result;
+      }
+
+      if (/^[ugoa]*[=+-][rwxXst]*$/.test(str.split(",")[0].trim())) {
+        return parseSymbolicClauses(str);
+      }
+
+      return null;
+    }
+
+    function setStatus(text, ok) {
+      importStatus.textContent = text;
+      importStatus.className = "label " + (ok ? "status-ok" : "status-err");
+      importStatus.style.marginTop = "10px";
+    }
+
+    function copyText(text, button) {
+      if (window.DFCopy) {
+        window.DFCopy(text, button);
+        return;
+      }
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText(text).then(function () {
+          if (!button) return;
+          const old = button.textContent;
+          button.textContent = "Copied";
+          setTimeout(function () { button.textContent = old; }, 1200);
+        }).catch(function () {});
+      }
+    }
+
+    presetsEl.innerHTML = PRESETS.map(function (p) {
+      return '<button class="chip" type="button" data-mode="' + p.mode + '">' + p.label + "</button>";
+    }).join("");
+
+    presetsEl.querySelectorAll("button").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        if (applyParsed(parseMode(btn.dataset.mode))) render();
+      });
+    });
+
+    document.querySelectorAll(".perm-check[data-class]").forEach(function (cb) {
+      cb.addEventListener("change", function () {
+        state[cb.dataset.class][cb.dataset.perm] = cb.checked;
+        render();
+      });
+    });
+
+    [["setuid", "setuid"], ["setgid", "setgid"], ["sticky", "sticky"]].forEach(function (pair) {
+      const el = document.getElementById(pair[0]);
+      el.addEventListener("change", function () {
+        state[pair[1]] = el.checked;
+        render();
+      });
+    });
+
+    document.querySelectorAll("[data-row]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        const cls = state[btn.dataset.row];
+        const allOn = cls.r && cls.w && cls.x;
+        cls.r = cls.w = cls.x = !allOn;
+        render();
+      });
+    });
+
+    document.querySelectorAll("[data-col]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        const perm = btn.dataset.col;
+        const allOn = state.owner[perm] && state.group[perm] && state.others[perm];
+        state.owner[perm] = state.group[perm] = state.others[perm] = !allOn;
+        render();
+      });
+    });
+
+    document.querySelectorAll("#type-toggle button").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        state.type = btn.dataset.type;
+        render();
+      });
+    });
+
+    pathInput.addEventListener("input", function () {
+      state.path = pathInput.value;
+      const mode = compute();
+      cmdNumText.textContent = mode.numericCmd;
+      cmdSymText.textContent = mode.symbolicCmd;
+    });
+
+    function applyImport() {
+      const parsed = parseMode(importInput.value);
+      if (!parsed) {
+        setStatus("Could not parse that mode. Try 755, 0644, 4755, drwxr-xr-x, or u=rwx,g=rx,o=rx.", false);
+        return;
+      }
+      applyParsed(parsed);
+      render();
+      const mode = compute();
+      setStatus("Applied " + mode.octal + " (" + mode.symbolic + ").", true);
+    }
+
+    document.getElementById("apply-mode").addEventListener("click", applyImport);
+    importInput.addEventListener("keydown", function (e) {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        applyImport();
+      }
+    });
+
+    document.getElementById("copy-octal").addEventListener("click", function (e) {
+      copyText(compute().octal, e.currentTarget);
+    });
+    document.getElementById("copy-num").addEventListener("click", function (e) {
+      copyText(compute().numericCmd, e.currentTarget);
+    });
+    document.getElementById("copy-sym").addEventListener("click", function (e) {
+      copyText(compute().symbolicCmd, e.currentTarget);
+    });
+
+    render();
+  </script>
+</body>
+</html>

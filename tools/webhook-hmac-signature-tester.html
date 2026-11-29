@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Webhook HMAC-SHA256 Signature Generator &amp; Verifier — DevKit Foundry</title>
+  <meta name="description" content="Verify GitHub, Stripe, and custom webhook HMAC-SHA256 / SHA512 signatures using Web Crypto API completely offline." />
+  <link rel="stylesheet" href="../assets/style.css" />
+  <script defer src="../assets/shared.js"></script>
+  <link rel="canonical" href="https://tools.robinapi.top/tools/webhook-hmac-signature-tester.html" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="DevKit Foundry" />
+  <meta property="og:title" content="Webhook HMAC-SHA256 Signature Generator &amp; Verifier — DevKit Foundry" />
+  <meta property="og:description" content="Compute and verify GitHub, Stripe, Slack, and custom webhook HMAC-SHA256 / SHA512 signatures locally with the Web Crypto API." />
+  <meta property="og:url" content="https://tools.robinapi.top/tools/webhook-hmac-signature-tester.html" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="Webhook HMAC-SHA256 Signature Generator &amp; Verifier — DevKit Foundry" />
+  <meta name="twitter:description" content="Compute and verify GitHub, Stripe, Slack, and custom webhook HMAC-SHA256 / SHA512 signatures locally with the Web Crypto API." />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "Webhook HMAC-SHA256 Signature Generator & Verifier",
+    "url": "https://tools.robinapi.top/tools/webhook-hmac-signature-tester.html",
+    "description": "Verify GitHub, Stripe, and custom webhook HMAC-SHA256 / SHA512 signatures using Web Crypto API completely offline.",
+    "applicationCategory": "SecurityApplication",
+    "operatingSystem": "Any",
+    "browserRequirements": "Requires a modern browser with Web Crypto (secure context)",
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+    "featureList": [
+      "HMAC-SHA256 and HMAC-SHA512 signing",
+      "GitHub, Stripe, Slack and custom signing schemes",
+      "Signature verification with constant-time comparison",
+      "Hex, base64 and ready-to-send header output"
+    ]
+  }
+  </script>
+  <style>
+    .hint { font-size: 12px; color: var(--text-3); margin: 6px 0 0; }
+    .sig { font-size: 12px; word-break: break-all; line-height: 1.5; }
+    .stat .btn { margin-top: 10px; min-height: 28px; font-size: 11.5px; padding: 0 10px; }
+    .stat-label { font-size: 12px; }
+  </style>
+</head>
+<body>
+  <header id="site-header" class="topbar"></header>
+  <main class="container">
+    <section class="hero">
+      <span class="badge">Security · Webhooks</span>
+      <h1>Webhook HMAC Signature Generator &amp; Verifier</h1>
+      <p>Recompute the signature a provider would send, or check one you received. Everything runs in your browser with the Web Crypto API — secrets never leave the page.</p>
+    </section>
+
+    <section class="panel">
+      <div class="chip-row" id="providers"></div>
+      <div class="split" style="margin-top:16px">
+        <div>
+          <label class="label" for="secret">Signing secret (shared key)</label>
+          <input id="secret" class="input mono" autocomplete="off" spellcheck="false" value="whsec_2f8b1c9d4e7a6b3f5c0d8e2a9b7f4c1d" />
+          <p class="hint">Use the raw secret string, not a base64-wrapped copy.</p>
+        </div>
+        <div>
+          <label class="label" for="alg">Digest algorithm</label>
+          <select id="alg">
+            <option value="SHA-256">HMAC-SHA256 (most common)</option>
+            <option value="SHA-512">HMAC-SHA512</option>
+          </select>
+          <div id="ts-wrap" style="margin-top:12px;display:none">
+            <label class="label" for="ts">Signed timestamp (unix seconds)</label>
+            <input id="ts" class="input mono" type="number" min="0" step="1" />
+          </div>
+        </div>
+      </div>
+
+      <label class="label" for="payload" style="margin-top:16px">Raw request body (payload)</label>
+      <textarea id="payload" class="mono" rows="7" spellcheck="false"></textarea>
+      <p class="hint" id="meta"></p>
+
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">
+        <button id="copy-header" class="btn btn-primary" type="button">Copy signature header</button>
+        <button id="reset" class="btn" type="button">Reset sample</button>
+      </div>
+    </section>
+
+    <section class="panel">
+      <label class="label" for="provided">Received signature or header value</label>
+      <input id="provided" class="input mono" spellcheck="false" placeholder="sha256=… or t=1700000000,v1=…" />
+      <p class="hint">Hex, base64, and prefixed forms (sha256=, v0=, v1=) are all accepted.</p>
+      <div id="status" style="margin-top:14px;font-size:14px;line-height:1.7"></div>
+      <div class="stat-grid" id="output" style="grid-template-columns:repeat(auto-fit,minmax(240px,1fr))"></div>
+    </section>
+
+    <section id="affiliate-slot" class="affiliate-slot" data-tags="webhook,hmac,security,api,dev"></section>
+
+    <section class="faq">
+      <details open>
+        <summary>Are my secrets and payloads uploaded anywhere?</summary>
+        <p>No. The page makes zero network requests for the signing work — HMAC is computed with <code>crypto.subtle.importKey</code> and <code>crypto.subtle.sign</code> inside your browser tab, so secrets stay local. It works fully offline once the page is loaded.</p>
+      </details>
+      <details>
+        <summary>How does each provider build the signed payload?</summary>
+        <p>GitHub signs the raw request body with HMAC-SHA256 and sends <code>X-Hub-Signature-256: sha256=&lt;hex&gt;</code>. Stripe signs <code>timestamp.body</code> and sends <code>Stripe-Signature: t=&lt;ts&gt;,v1=&lt;hex&gt;</code>. Slack signs <code>v0:timestamp:body</code> and sends <code>X-Slack-Signature: v0=&lt;hex&gt;</code>. Custom mode signs the body only — always hash the exact bytes received, never a re-serialized JSON object.</p>
+      </details>
+    </section>
+  </main>
+  <footer id="site-footer"></footer>
+
+  <script>
+    (function () {
+      "use strict";
+
+      var enc = new TextEncoder();
+      var $ = function (id) { return document.getElementById(id); };
+      var secretEl = $("secret"), payloadEl = $("payload"), algEl = $("alg"),
+          tsEl = $("ts"), tsWrap = $("ts-wrap"), provEl = $("providers"),
+          providedEl = $("provided"), statusEl = $("status"), outEl = $("output"),
+          metaEl = $("meta");
+
+      var SAMPLE_PAYLOAD = '{\n  "action": "opened",\n  "number": 42,\n  "pull_request": { "title": "Add offline HMAC verifier", "user": "octocat" },\n  "repository": "robinapi/devkit"\n}';
+      var SAMPLE_SECRET = "whsec_2f8b1c9d4e7a6b3f5c0d8e2a9b7f4c1d";
+
+      var PROVIDERS = {
+        github: {
+          label: "GitHub", alg: "SHA-256", header: "X-Hub-Signature-256", ts: false,
+          signed: function (t, b) { return b; },
+          wrap: function (h, t, a) { return (a === "SHA-512" ? "sha512=" : "sha256=") + h; }
+        },
+        stripe: {
+          label: "Stripe", alg: "SHA-256", header: "Stripe-Signature", ts: true,
+          signed: function (t, b) { return t + "." + b; },
+          wrap: function (h, t) { return "t=" + t + ",v1=" + h; }
+        },
+        slack: {
+          label: "Slack", alg: "SHA-256", header: "X-Slack-Signature", ts: true,
+          signed: function (t, b) { return "v0:" + t + ":" + b; },
+          wrap: function (h) { return "v0=" + h; }
+        },
+        custom: {
+          label: "Custom", alg: "SHA-256", header: "X-Signature", ts: false,
+          signed: function (t, b) { return b; },
+          wrap: function (h) { return h; }
+        }
+      };
+
+      var active = "github";
+      var current = { hex: "", b64: "", b64url: "", header: "", headerName: "", ts: "", alg: "" };
+      var seq = 0;
+
+      function now() { return String(Math.floor(Date.now() / 1000)); }
+
+      function esc(s) {
+        return String(s).replace(/[&<>"']/g, function (c) {
+          return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+        });
+      }
+
+      function hexOf(bytes) {
+        var out = "";
+        for (var i = 0; i < bytes.length; i++) out += ("0" + bytes[i].toString(16)).slice(-2);
+        return out;
+      }
+
+      function b64Of(bytes) {
+        var s = "";
+        for (var i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
+        return btoa(s);
+      }
+
+      function b64urlOf(bytes) {
+        return b64Of(bytes).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+      }
+
+      // Length-constant comparison to avoid leaking match position.
+      function safeEqual(a, b) {
+        if (a.length !== b.length) return false;
+        var diff = 0;
+        for (var i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+        return diff === 0;
+      }
+
+      function extract(raw) {
+        var s = String(raw).trim(), ts = null;
+        var t = s.match(/t=(\d{6,})/);
+        if (t) ts = t[1];
+        var v = s.match(/v[01]=([A-Za-z0-9+/=_-]+)/);
+        if (v) s = v[1];
+        else s = s.replace(/^\s*(?:sha1|sha256|sha512)=/i, "").replace(/^\s*v[01]=/i, "");
+        return { sig: s.trim(), ts: ts };
+      }
+
+      function render() {
+        var c = current;
+        outEl.innerHTML =
+          card("HMAC (" + c.alg + ") · hex", c.hex, "hex") +
+          card("HMAC (" + c.alg + ") · base64", c.b64, "b64") +
+          card("Header · " + c.headerName, c.header, "header");
+      }
+
+      function card(label, value, key) {
+        return '<div class="stat"><div class="stat-label">' + esc(label) + "</div>" +
+          '<div class="mono sig">' + esc(value) + "</div>" +
+          '<button class="btn" type="button" data-copy="' + key + '">Copy</button></div>';
+      }
+
+      function verify() {
+        var raw = providedEl.value.trim();
+        if (!raw) {
+          statusEl.innerHTML = '<span style="color:var(--text-2)">No signature supplied — paste a received header value above to check it.</span>';
+          return;
+        }
+        var p = extract(raw);
+        if (p.ts && p.ts !== current.ts) {
+          tsEl.value = p.ts;
+          update();
+          return;
+        }
+        var cand = p.sig.replace(/\s+/g, "");
+        var ok = safeEqual(cand.toLowerCase(), current.hex) ||
+                 safeEqual(cand, current.b64) ||
+                 safeEqual(cand, current.b64url);
+
+        var extra = "";
+        if (PROVIDERS[active].ts) {
+          var age = Math.abs(Math.floor(Date.now() / 1000) - Number(current.ts));
+          extra = age > 300
+            ? ' <span class="status-err">Timestamp is ' + age + "s old — outside the usual 300s tolerance.</span>"
+            : ' <span style="color:var(--text-3)">Timestamp age ' + age + "s (within 300s tolerance).</span>";
+        }
+
+        if (ok) {
+          statusEl.innerHTML = '<span class="status-ok">&#10003; Valid — the supplied signature matches the computed HMAC.</span>' + extra;
+        } else {
+          statusEl.innerHTML = '<span class="status-err">&#10007; Mismatch — the signature does not match.</span>' +
+            '<div style="margin-top:6px;color:var(--text-2);font-size:12.5px">Expected <span class="mono" style="word-break:break-all">' +
+            esc(current.header) + "</span></div>" + extra;
+        }
+      }
+
+      async function update() {
+        var my = ++seq;
+        var cfg = PROVIDERS[active];
+        var alg = algEl.value;
+        var ts = (tsEl.value || "").trim() || now();
+        var body = payloadEl.value;
+        var signed = cfg.signed(ts, body);
+
+        if (!window.crypto || !window.crypto.subtle) {
+          statusEl.innerHTML = '<span class="status-err">Web Crypto is unavailable — open this page over HTTPS or localhost.</span>';
+          return;
+        }
+
+        var bytes;
+        try {
+          var key = await crypto.subtle.importKey("raw", enc.encode(secretEl.value), { name: "HMAC", hash: alg }, false, ["sign"]);
+          bytes = new Uint8Array(await crypto.subtle.sign("HMAC", key, enc.encode(signed)));
+        } catch (err) {
+          statusEl.innerHTML = '<span class="status-err">Could not compute HMAC: ' + esc(err && err.message ? err.message : "unknown error") + "</span>";
+          return;
+        }
+        if (my !== seq) return;
+
+        current = {
+          alg: alg,
+          ts: ts,
+          hex: hexOf(bytes),
+          b64: b64Of(bytes),
+          b64url: b64urlOf(bytes),
+          header: cfg.wrap(hexOf(bytes), ts, alg),
+          headerName: cfg.header
+        };
+
+        metaEl.textContent = "Payload " + enc.encode(body).length + " bytes · signed string " +
+          enc.encode(signed).length + " bytes · " + cfg.header;
+        render();
+        verify();
+      }
+
+      async function setProvider(p) {
+        active = p;
+        algEl.value = PROVIDERS[p].alg;
+        tsWrap.style.display = PROVIDERS[p].ts ? "" : "none";
+        if (PROVIDERS[p].ts && !tsEl.value) tsEl.value = now();
+        provEl.querySelectorAll("button").forEach(function (b) {
+          b.classList.toggle("active", b.dataset.p === p);
+        });
+        await update();
+        providedEl.value = current.header;
+        verify();
+      }
+
+      provEl.innerHTML = Object.keys(PROVIDERS).map(function (k) {
+        return '<button class="chip" type="button" data-p="' + k + '">' + esc(PROVIDERS[k].label) + "</button>";
+      }).join("");
+      provEl.querySelectorAll("button").forEach(function (b) {
+        b.addEventListener("click", function () { setProvider(b.dataset.p); });
+      });
+
+      secretEl.addEventListener("input", update);
+      payloadEl.addEventListener("input", update);
+      tsEl.addEventListener("input", update);
+      algEl.addEventListener("change", update);
+      providedEl.addEventListener("input", verify);
+
+      outEl.addEventListener("click", function (e) {
+        var btn = e.target.closest("button[data-copy]");
+        if (!btn) return;
+        window.DFCopy(current[btn.dataset.copy], btn);
+      });
+
+      $("copy-header").addEventListener("click", function (e) {
+        window.DFCopy(current.header, e.currentTarget);
+      });
+
+      $("reset").addEventListener("click", function () {
+        secretEl.value = SAMPLE_SECRET;
+        payloadEl.value = SAMPLE_PAYLOAD;
+        tsEl.value = now();
+        algEl.value = "SHA-256";
+        setProvider(active);
+      });
+
+      // Preloaded sample so output is live on first paint.
+      secretEl.value = SAMPLE_SECRET;
+      payloadEl.value = SAMPLE_PAYLOAD;
+      tsEl.value = now();
+      setProvider("github");
+    })();
+  </script>
+</body>
+</html>

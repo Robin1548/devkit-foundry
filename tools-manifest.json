@@ -305,6 +305,20 @@
         "seo"
       ],
       "createdAt": "2026-11-29"
+    },
+    {
+      "slug": "webhook-hmac-signature-tester",
+      "title": "Webhook HMAC-SHA256 Signature Generator & Verifier",
+      "description": "Verify GitHub, Stripe, and custom webhook HMAC-SHA256 / SHA512 signatures using Web Crypto API completely offline.",
+      "category": "Security",
+      "tags": [
+        "webhook",
+        "hmac",
+        "security",
+        "api",
+        "dev"
+      ],
+      "createdAt": "2026-11-29"
     }
   ]
 }

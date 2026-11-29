@@ -319,6 +319,19 @@
         "dev"
       ],
       "createdAt": "2026-11-29"
+    },
+    {
+      "slug": "ssh-config-host-generator",
+      "title": "OpenSSH ~/.ssh/config Host & ProxyJump Builder",
+      "description": "Create clean SSH config blocks with IdentityFile, ProxyJump bastion hops, LocalForward tunnels, and keepalive defaults.",
+      "category": "DevOps",
+      "tags": [
+        "ssh",
+        "linux",
+        "devops",
+        "infra"
+      ],
+      "createdAt": "2026-11-29"
     }
   ]
 }

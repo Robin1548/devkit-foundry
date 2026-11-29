@@ -1,0 +1,359 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>OpenSSH ~/.ssh/config Host &amp; ProxyJump Builder — DevKit Foundry</title>
+  <meta name="description" content="Create clean SSH config blocks with IdentityFile, ProxyJump bastion hops, LocalForward tunnels, and keepalive defaults." />
+  <link rel="stylesheet" href="../assets/style.css" />
+  <script defer src="../assets/shared.js"></script>
+  <link rel="canonical" href="https://tools.robinapi.top/tools/ssh-config-host-generator.html" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="DevKit Foundry" />
+  <meta property="og:title" content="OpenSSH ~/.ssh/config Host &amp; ProxyJump Builder — DevKit Foundry" />
+  <meta property="og:description" content="Generate valid ~/.ssh/config Host blocks with IdentityFile, ProxyJump bastion chains, LocalForward tunnels, and keepalive settings." />
+  <meta property="og:url" content="https://tools.robinapi.top/tools/ssh-config-host-generator.html" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="OpenSSH ~/.ssh/config Host &amp; ProxyJump Builder — DevKit Foundry" />
+  <meta name="twitter:description" content="Generate valid ~/.ssh/config Host blocks with IdentityFile, ProxyJump bastion chains, LocalForward tunnels, and keepalive settings." />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "OpenSSH ~/.ssh/config Host & ProxyJump Builder",
+    "description": "Create clean SSH config blocks with IdentityFile, ProxyJump bastion hops, LocalForward tunnels, and keepalive defaults.",
+    "applicationCategory": "DeveloperApplication",
+    "operatingSystem": "Any",
+    "url": "https://tools.robinapi.top/tools/ssh-config-host-generator.html",
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+  }
+  </script>
+</head>
+<body>
+  <header id="site-header" class="topbar"></header>
+  <main class="container">
+    <section class="hero">
+      <span class="badge">DevOps · SSH</span>
+      <h1>OpenSSH ~/.ssh/config Builder</h1>
+      <p>Build a clean <code class="mono">Host</code> block with IdentityFile, ProxyJump bastion hops, LocalForward tunnels, and keepalive defaults. Everything is generated in your browser.</p>
+    </section>
+
+    <section class="panel">
+      <div class="chip-row" id="presets" style="margin-bottom:16px"></div>
+
+      <div class="split">
+        <div>
+          <label class="label" for="alias">Host alias (what you type after <span class="mono">ssh</span>)</label>
+          <input id="alias" class="input mono" value="prod-web" autocomplete="off" spellcheck="false" />
+
+          <label class="label" for="hostname" style="margin-top:12px">HostName (IP or DNS name)</label>
+          <input id="hostname" class="input mono" value="10.20.30.40" autocomplete="off" spellcheck="false" />
+
+          <div style="display:flex;gap:10px;margin-top:12px">
+            <div style="flex:2">
+              <label class="label" for="user">User</label>
+              <input id="user" class="input mono" value="deploy" autocomplete="off" spellcheck="false" />
+            </div>
+            <div style="flex:1">
+              <label class="label" for="port">Port</label>
+              <input id="port" class="input mono" value="2222" inputmode="numeric" autocomplete="off" />
+            </div>
+          </div>
+
+          <label class="label" for="identity" style="margin-top:12px">IdentityFile</label>
+          <input id="identity" class="input mono" value="~/.ssh/id_ed25519" autocomplete="off" spellcheck="false" />
+
+          <label class="label" for="proxy" style="margin-top:12px">ProxyJump (bastion hops, comma-separated)</label>
+          <input id="proxy" class="input mono" value="ops@bastion.example.com:2222" autocomplete="off" spellcheck="false" />
+        </div>
+
+        <div>
+          <label class="label" for="forwards">LocalForward tunnels (one per line)</label>
+          <textarea id="forwards" class="mono" rows="4" spellcheck="false" placeholder="5432:db.internal:5432">5432:db.internal:5432
+8080:localhost:80</textarea>
+          <p style="margin:6px 0 0;font-size:12px;color:var(--text-3)">Formats: <span class="mono">PORT:HOST:PORT</span>, <span class="mono">BIND:PORT:HOST:PORT</span>, or <span class="mono">PORT HOST:PORT</span>.</p>
+
+          <label class="label" for="extra" style="margin-top:12px">Extra directives (one per line)</label>
+          <textarea id="extra" class="mono" rows="3" spellcheck="false" placeholder="StrictHostKeyChecking accept-new">StrictHostKeyChecking accept-new
+RequestTTY force</textarea>
+
+          <div class="chip-row" style="margin-top:14px;gap:14px;flex-wrap:wrap">
+            <label style="display:flex;gap:6px;align-items:center;font-size:13px;color:var(--text-2)"><input type="checkbox" id="k-identities" checked /> IdentitiesOnly</label>
+            <label style="display:flex;gap:6px;align-items:center;font-size:13px;color:var(--text-2)"><input type="checkbox" id="k-agent" checked /> AddKeysToAgent</label>
+            <label style="display:flex;gap:6px;align-items:center;font-size:13px;color:var(--text-2)"><input type="checkbox" id="k-compress" /> Compression</label>
+            <label style="display:flex;gap:6px;align-items:center;font-size:13px;color:var(--text-2)"><input type="checkbox" id="k-fagent" /> ForwardAgent</label>
+            <label style="display:flex;gap:6px;align-items:center;font-size:13px;color:var(--text-2)"><input type="checkbox" id="k-keepalive" checked /> Keepalive</label>
+            <label style="display:flex;gap:6px;align-items:center;font-size:13px;color:var(--text-2)"><input type="checkbox" id="k-global" /> Global <span class="mono">Host *</span></label>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+        <label class="label" for="output" style="margin:0">Generated <span class="mono">~/.ssh/config</span> block</label>
+        <div style="display:flex;gap:8px">
+          <button id="reset" class="btn" type="button">Reset sample</button>
+          <button id="download" class="btn" type="button">Download</button>
+          <button id="copy" class="btn btn-primary" type="button">Copy config</button>
+        </div>
+      </div>
+      <pre id="output" class="mono" aria-live="polite" style="margin:14px 0 0;background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:14px;overflow:auto;font-size:12.5px;line-height:1.6;white-space:pre"></pre>
+      <div id="status" style="margin-top:12px;font-size:13.5px"></div>
+      <div id="stats" class="stat-grid" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr))"></div>
+    </section>
+
+    <section id="affiliate-slot" class="affiliate-slot" data-tags="ssh,linux,devops,infra"></section>
+
+    <section class="faq">
+      <details open>
+        <summary>Where do I put the generated block?</summary>
+        <p>Append it to <span class="mono">~/.ssh/config</span> (create the file if missing) and lock permissions down with <span class="mono">chmod 600 ~/.ssh/config</span>. OpenSSH applies the first matching value for each directive, so put specific Host blocks above any <span class="mono">Host *</span> defaults.</p>
+      </details>
+      <details>
+        <summary>How do I verify the block actually applies?</summary>
+        <p>Run <span class="mono">ssh -G your-alias</span> to dump the resolved configuration, then connect with <span class="mono">ssh your-alias</span>. ProxyJump hops must already be reachable from your machine and their keys must be trusted by the bastion.</p>
+      </details>
+    </section>
+  </main>
+  <footer id="site-footer"></footer>
+
+  <script>
+    var $ = function (id) { return document.getElementById(id); };
+    var outEl = $("output");
+    var statusEl = $("status");
+    var statsEl = $("stats");
+
+    function esc(s) {
+      return String(s).replace(/[&<>"']/g, function (c) {
+        return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+      });
+    }
+
+    var SAMPLE = {
+      alias: "prod-web",
+      hostname: "10.20.30.40",
+      user: "deploy",
+      port: "2222",
+      identity: "~/.ssh/id_ed25519",
+      proxy: "ops@bastion.example.com:2222",
+      forwards: "5432:db.internal:5432\n8080:localhost:80",
+      extra: "StrictHostKeyChecking accept-new\nRequestTTY force",
+      opts: { "k-identities": true, "k-agent": true, "k-compress": false, "k-fagent": false, "k-keepalive": true, "k-global": false }
+    };
+
+    var PRESETS = [
+      { label: "Web via bastion", data: { alias: "prod-web", hostname: "10.20.30.40", user: "deploy", port: "2222", identity: "~/.ssh/id_ed25519", proxy: "ops@bastion.example.com:2222", forwards: "", extra: "StrictHostKeyChecking accept-new" } },
+      { label: "DB tunnel", data: { alias: "db-tunnel", hostname: "127.0.0.1", user: "analyst", port: "22", identity: "~/.ssh/id_ed25519", proxy: "ops@bastion.example.com", forwards: "5432:db.internal:5432\n15432:redis.internal:6379", extra: "" } },
+      { label: "Two-hop jump", data: { alias: "edge-node", hostname: "10.0.9.15", user: "ubuntu", port: "22", identity: "~/.ssh/id_ed25519", proxy: "ops@bastion.example.com,ops@dc2-jump.example.com", forwards: "", extra: "" } },
+      { label: "Direct VPS", data: { alias: "vps", hostname: "203.0.113.10", user: "root", port: "22", identity: "~/.ssh/id_rsa", proxy: "", forwards: "", extra: "ServerAliveInterval 30" } }
+    ];
+
+    function val(id) { return $(id).value.trim(); }
+
+    function parseHops(raw) {
+      if (!raw) return { hops: [], error: null };
+      var hops = raw.split(",").map(function (s) { return s.trim(); }).filter(Boolean);
+      if (!hops.length) return { hops: [], error: null };
+      var re = /^([A-Za-z0-9._-]+@)?(\[[0-9a-fA-F:.]+\]|[A-Za-z0-9._-]+)(:\d{1,5})?$/;
+      for (var i = 0; i < hops.length; i++) {
+        if (hops[i].toLowerCase() === "none") continue;
+        if (!re.test(hops[i])) return { hops: [], error: 'ProxyJump hop "' + hops[i] + '" is invalid. Use [user@]host[:port], comma-separated.' };
+        var m = /:(\d{1,5})$/.exec(hops[i]);
+        if (m && (Number(m[1]) < 1 || Number(m[1]) > 65535)) return { hops: [], error: 'ProxyJump port on "' + hops[i] + '" must be 1-65535.' };
+      }
+      return { hops: hops, error: null };
+    }
+
+    function normalizeForward(line) {
+      var t = line.split(/\s+/).filter(Boolean);
+      var port = /^\d{1,5}$/;
+      var target = /^[A-Za-z0-9._-]+:\d{1,5}$/;
+      if (t.length === 2 && port.test(t[0]) && target.test(t[1])) return t[0] + " " + t[1];
+      if (t.length === 3 && /^[A-Za-z0-9._-]+$/.test(t[0]) && port.test(t[1]) && target.test(t[2])) return t[0] + " " + t[1] + " " + t[2];
+      if (t.length === 1) {
+        var p = t[0].split(":");
+        if (p.length === 3 && port.test(p[0]) && p[1] && port.test(p[2])) return p[0] + " " + p[1] + ":" + p[2];
+        if (p.length === 4 && /^[A-Za-z0-9._-]+$/.test(p[0]) && port.test(p[1]) && p[2] && port.test(p[3])) return p[0] + " " + p[1] + " " + p[2] + ":" + p[3];
+      }
+      return null;
+    }
+
+    function build() {
+      var errors = [], warnings = [];
+      var alias = val("alias"), hostname = val("hostname"), user = val("user");
+      var port = val("port"), identity = val("identity");
+
+      if (!alias) errors.push("Host alias is required.");
+      else if (!/^[A-Za-z0-9._-]+$/.test(alias)) errors.push('Host alias "' + alias + '" may only contain letters, digits, dots, dashes and underscores.');
+      if (hostname && /\s/.test(hostname)) errors.push("HostName must not contain spaces.");
+      if (user && /\s/.test(user)) errors.push("User must not contain spaces.");
+      if (port && !/^\d{1,5}$/.test(port)) errors.push("Port must be a whole number between 1 and 65535.");
+      else if (port && (Number(port) < 1 || Number(port) > 65535)) errors.push("Port must be between 1 and 65535.");
+      if (identity && /\s/.test(identity)) errors.push("IdentityFile must not contain spaces (use a symlinked path instead).");
+
+      var proxy = parseHops(val("proxy"));
+      if (proxy.error) errors.push(proxy.error);
+
+      var forwardLines = [], rawForwards = $("forwards").value.split("\n");
+      for (var i = 0; i < rawForwards.length; i++) {
+        var line = rawForwards[i].trim();
+        if (!line || line.charAt(0) === "#") continue;
+        var norm = normalizeForward(line);
+        if (!norm) errors.push('LocalForward "' + line + '" is invalid. Use PORT:HOST:PORT, BIND:PORT:HOST:PORT or "PORT HOST:PORT".');
+        else forwardLines.push(norm);
+      }
+
+      var extraLines = [], rawExtra = $("extra").value.split("\n");
+      for (var j = 0; j < rawExtra.length; j++) {
+        var ex = rawExtra[j].trim();
+        if (!ex) continue;
+        if (ex.charAt(0) === "#") { extraLines.push({ line: "    " + ex, key: null, raw: ex }); continue; }
+        var kw = /^([A-Za-z][A-Za-z0-9]*)\s+(\S.*)$/.exec(ex);
+        if (kw) extraLines.push({ line: "    " + kw[1] + " " + kw[2].replace(/\s+/g, " "), key: kw[1], raw: ex });
+        else warnings.push('Skipped extra directive "' + ex + '" (expected "Keyword value").');
+      }
+
+      if (!hostname) warnings.push("No HostName set — OpenSSH will resolve the alias name itself.");
+      if (!identity) warnings.push("No IdentityFile set — ssh-agent and default keys will be tried.");
+      if (proxy.hops.length && /(^|,)none$/i.test(val("proxy"))) warnings.push("ProxyJump is set to \"none\" — no bastion will be used.");
+
+      if (errors.length) {
+        return {
+          text: "# Cannot generate a valid block yet\n#\n" + errors.map(function (e) { return "# - " + e; }).join("\n") + "\n",
+          errors: errors, warnings: warnings, directives: 0, hops: 0, forwards: 0
+        };
+      }
+
+      var lines = [];
+      lines.push("# ~/.ssh/config — " + alias);
+      lines.push("# Generated locally with DevKit Foundry (nothing is uploaded)");
+      lines.push("");
+      lines.push("Host " + alias);
+      var emitted = {};
+      function push(key, value, repeatable) {
+        if (!value) return;
+        if (!repeatable && emitted[key.toLowerCase()]) return;
+        emitted[key.toLowerCase()] = true;
+        lines.push("    " + key + " " + value);
+      }
+      push("HostName", hostname);
+      push("User", user);
+      push("Port", port);
+      push("IdentityFile", identity);
+      if ($("k-identities").checked) push("IdentitiesOnly", "yes");
+      if ($("k-agent").checked) push("AddKeysToAgent", "yes");
+      if ($("k-compress").checked) push("Compression", "yes");
+      if ($("k-fagent").checked) push("ForwardAgent", "yes");
+      if (proxy.hops.length) push("ProxyJump", proxy.hops.join(","));
+      for (var k = 0; k < forwardLines.length; k++) push("LocalForward", forwardLines[k], true);
+      if ($("k-keepalive").checked) {
+        push("ServerAliveInterval", "30");
+        push("ServerAliveCountMax", "3");
+      }
+      for (var e = 0; e < extraLines.length; e++) {
+        var item = extraLines[e];
+        if (item.key && emitted[item.key.toLowerCase()]) {
+          warnings.push('Skipped duplicate directive "' + item.raw + '" — already emitted above.');
+          continue;
+        }
+        if (item.key) emitted[item.key.toLowerCase()] = true;
+        lines.push(item.line);
+      }
+
+      var directives = lines.filter(function (l) { return /^ {4}\S/.test(l); }).length;
+
+      if ($("k-global").checked) {
+        lines.push("");
+        lines.push("# Global defaults — keep these at the very end of ~/.ssh/config");
+        lines.push("Host *");
+        lines.push("    ServerAliveInterval 30");
+        lines.push("    ServerAliveCountMax 3");
+        lines.push("    TCPKeepAlive yes");
+        directives += 3;
+      }
+
+      return {
+        text: lines.join("\n") + "\n",
+        errors: [], warnings: warnings, directives: directives,
+        hops: proxy.hops.length, forwards: forwardLines.length, alias: alias
+      };
+    }
+
+    function render() {
+      var r = build();
+      outEl.textContent = r.text;
+
+      if (r.errors.length) {
+        statusEl.innerHTML = '<span class="status-err">Fix ' + r.errors.length + " issue" + (r.errors.length > 1 ? "s" : "") + " to generate a valid block.</span>";
+      } else {
+        var msg = '<span class="status-ok">Valid OpenSSH config block — ' + r.directives + " directive" + (r.directives === 1 ? "" : "s") + ".</span>";
+        if (r.warnings.length) msg += ' <span style="color:var(--warn)">' + r.warnings.map(function (w) { return "⚠ " + esc(w); }).join(" ") + "</span>";
+        statusEl.innerHTML = msg;
+      }
+
+      var cards = [
+        { label: "Connect with", value: "ssh " + (r.alias || "alias") },
+        { label: "Directives", value: String(r.directives) },
+        { label: "ProxyJump hops", value: String(r.hops) },
+        { label: "LocalForward tunnels", value: String(r.forwards) }
+      ];
+      statsEl.innerHTML = cards.map(function (c) {
+        return '<div class="stat"><div class="stat-label">' + esc(c.label) +
+          '</div><div class="stat-value mono" style="font-size:' +
+          (c.label === "Connect with" ? "15px" : "22px") + ';word-break:break-all">' +
+          esc(c.value) + "</div></div>";
+      }).join("");
+    }
+
+    $("presets").innerHTML = PRESETS.map(function (p, i) {
+      return '<button class="chip" type="button" data-i="' + i + '">' + p.label + "</button>";
+    }).join("");
+
+    $("presets").addEventListener("click", function (ev) {
+      var btn = ev.target.closest("button[data-i]");
+      if (!btn) return;
+      applyData(PRESETS[Number(btn.dataset.i)].data);
+    });
+
+    function applyData(d) {
+      ["alias", "hostname", "user", "port", "identity", "proxy"].forEach(function (k) {
+        if (typeof d[k] === "string") $(k).value = d[k];
+      });
+      if (typeof d.forwards === "string") $("forwards").value = d.forwards;
+      if (typeof d.extra === "string") $("extra").value = d.extra;
+      render();
+    }
+
+    function applySample() {
+      applyData(SAMPLE);
+      Object.keys(SAMPLE.opts).forEach(function (id) { $(id).checked = SAMPLE.opts[id]; });
+      render();
+    }
+
+    ["alias", "hostname", "user", "port", "identity", "proxy"].forEach(function (id) {
+      $(id).addEventListener("input", render);
+    });
+    ["forwards", "extra"].forEach(function (id) { $(id).addEventListener("input", render); });
+    ["k-identities", "k-agent", "k-compress", "k-fagent", "k-keepalive", "k-global"].forEach(function (id) {
+      $(id).addEventListener("change", render);
+    });
+
+    $("reset").addEventListener("click", applySample);
+    $("copy").addEventListener("click", function (ev) { window.DFCopy(outEl.textContent, ev.currentTarget); });
+    $("download").addEventListener("click", function () {
+      var blob = new Blob([outEl.textContent], { type: "text/plain;charset=utf-8" });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement("a");
+      a.href = url;
+      a.download = "ssh_config_" + (val("alias") || "host") + ".txt";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    });
+
+    applySample();
+  </script>
+</body>
+</html>

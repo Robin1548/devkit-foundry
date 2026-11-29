@@ -413,6 +413,19 @@
         "dev"
       ],
       "createdAt": "2026-11-29"
+    },
+    {
+      "slug": "http-basic-bearer-header-tool",
+      "title": "HTTP Basic Auth & API Key Header Encoder/Decoder",
+      "description": "Generate and inspect Base64 Basic Authorization headers and curl/fetch snippets offline with zero network calls.",
+      "category": "API",
+      "tags": [
+        "http",
+        "auth",
+        "api",
+        "security"
+      ],
+      "createdAt": "2026-11-29"
     }
   ]
 }

@@ -1,0 +1,387 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>HTTP Basic Auth &amp; API Key Header Encoder/Decoder — DevKit Foundry</title>
+  <meta name="description" content="Generate and inspect Base64 Basic Authorization headers and curl/fetch snippets offline with zero network calls." />
+  <link rel="canonical" href="https://tools.robinapi.top/tools/http-basic-bearer-header-tool.html" />
+  <link rel="stylesheet" href="../assets/style.css" />
+  <script defer src="../assets/shared.js"></script>
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="DevKit Foundry" />
+  <meta property="og:title" content="HTTP Basic Auth &amp; API Key Header Encoder/Decoder — DevKit Foundry" />
+  <meta property="og:description" content="Build Basic, Bearer, and API key headers, decode existing Authorization headers, and copy curl or fetch snippets — entirely in your browser." />
+  <meta property="og:url" content="https://tools.robinapi.top/tools/http-basic-bearer-header-tool.html" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="HTTP Basic Auth &amp; API Key Header Encoder/Decoder" />
+  <meta name="twitter:description" content="Encode and decode HTTP auth headers offline with copy-ready curl and fetch snippets." />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "HTTP Basic Auth & API Key Header Encoder/Decoder",
+    "description": "Generate and inspect Base64 Basic Authorization headers and curl/fetch snippets offline with zero network calls.",
+    "url": "https://tools.robinapi.top/tools/http-basic-bearer-header-tool.html",
+    "applicationCategory": "DeveloperApplication",
+    "operatingSystem": "Any",
+    "browserRequirements": "Requires JavaScript",
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+  }
+  </script>
+  <style>
+    .code-block { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 12px; margin: 0; font-size: 12.5px; line-height: 1.55; white-space: pre-wrap; word-break: break-all; overflow-x: auto; color: var(--text); }
+    textarea.input { min-height: 76px; resize: vertical; line-height: 1.5; }
+    .row-head { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+    .stat-note { font-size: 11.5px; color: var(--text-3); margin-top: 2px; }
+  </style>
+</head>
+<body>
+  <header id="site-header" class="topbar"></header>
+
+  <main class="container">
+    <div class="hero">
+      <span class="badge">API</span>
+      <h1>HTTP Basic Auth &amp; API Key Header Encoder/Decoder</h1>
+      <p>Build <code>Authorization: Basic</code> credentials, Bearer tokens, and custom API-key headers, then decode any header you paste in. Nothing ever leaves this tab.</p>
+    </div>
+
+    <section class="panel">
+      <div class="row-head">
+        <h2 style="margin:0;font-size:16px;letter-spacing:-.015em">1. Build a request header</h2>
+        <div class="chip-row" id="scheme-row">
+          <button class="chip active" type="button" data-scheme="basic">Basic Auth</button>
+          <button class="chip" type="button" data-scheme="bearer">Bearer Token</button>
+          <button class="chip" type="button" data-scheme="apikey">API Key</button>
+        </div>
+      </div>
+
+      <div class="split" style="margin-top:16px">
+        <div>
+          <div id="field-basic">
+            <label class="label" for="username">Username</label>
+            <input id="username" class="input mono" value="admin" autocomplete="off" spellcheck="false" />
+            <label class="label" for="password" style="margin-top:10px">Password</label>
+            <input id="password" class="input mono" value="s3cr3t-pass" autocomplete="off" spellcheck="false" />
+          </div>
+          <div id="field-bearer" hidden>
+            <label class="label" for="token">Bearer token / JWT</label>
+            <input id="token" class="input mono" value="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiaWF0IjoxNTE2MjM5MDIyfQ.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c" autocomplete="off" spellcheck="false" />
+          </div>
+          <div id="field-apikey" hidden>
+            <label class="label" for="key-name">Header name</label>
+            <input id="key-name" class="input mono" value="X-API-Key" autocomplete="off" spellcheck="false" />
+            <label class="label" for="key-value" style="margin-top:10px">Key value</label>
+            <input id="key-value" class="input mono" value="sk_live_9f3c2a7b41e8" autocomplete="off" spellcheck="false" />
+          </div>
+          <label class="label" for="target-url" style="margin-top:10px">Target URL (for snippets)</label>
+          <input id="target-url" class="input mono" value="https://api.example.com/v1/me" autocomplete="off" spellcheck="false" />
+          <div id="enc-status" style="margin-top:12px;font-size:13px"></div>
+        </div>
+
+        <div>
+          <label class="label">Generated header</label>
+          <div class="stat" style="padding:14px">
+            <div class="mono" id="header-out" style="font-size:13px;word-break:break-all;font-weight:600"></div>
+            <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
+              <button class="btn btn-primary" id="copy-header" type="button">Copy header</button>
+              <button class="btn" id="copy-curl" type="button">Copy curl</button>
+              <button class="btn" id="copy-fetch" type="button">Copy fetch</button>
+            </div>
+          </div>
+          <div class="stat" style="padding:14px;margin-top:12px">
+            <div class="stat-label">Base64 credential</div>
+            <div class="mono" id="b64-out" style="font-size:12px;word-break:break-all;color:var(--text-2)"></div>
+            <div class="stat-label" style="margin-top:10px">Header size</div>
+            <div class="mono" id="len-out" style="font-size:13px"></div>
+          </div>
+        </div>
+      </div>
+
+      <div style="margin-top:16px">
+        <label class="label" for="curl-out">curl</label>
+        <pre class="code-block mono" id="curl-out"></pre>
+        <label class="label" for="fetch-out" style="margin-top:12px">fetch</label>
+        <pre class="code-block mono" id="fetch-out"></pre>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="row-head">
+        <h2 style="margin:0;font-size:16px;letter-spacing:-.015em">2. Inspect a header</h2>
+        <div class="chip-row">
+          <button class="chip" type="button" data-sample="basic">Basic sample</button>
+          <button class="chip" type="button" data-sample="bearer">Bearer JWT</button>
+          <button class="chip" type="button" data-sample="apikey">API key</button>
+        </div>
+      </div>
+      <label class="label" for="decode-input" style="margin-top:14px">Paste a full header line, an <code>Authorization</code> value, or a raw Base64 blob</label>
+      <textarea id="decode-input" class="input mono" spellcheck="false" rows="3">Authorization: Basic YWRtaW46czNjcjN0LXBhc3M=</textarea>
+      <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
+        <button class="btn btn-primary" id="copy-decoded" type="button">Copy decoded value</button>
+      </div>
+      <div id="decode-status" style="margin-top:12px;font-size:13px"></div>
+      <div class="stat-grid" id="decode-out"></div>
+      <div id="decode-extra"></div>
+    </section>
+
+    <section id="affiliate-slot" class="affiliate-slot" data-tags="http,auth,api,security"></section>
+
+    <section class="faq">
+      <details open>
+        <summary>How is a Basic Authorization header built?</summary>
+        <p>RFC 7617 concatenates the user-id and password with a colon (<code>user:pass</code>), encodes that string as UTF-8 bytes, then Base64-encodes those bytes. The result is sent as <code>Authorization: Basic &lt;base64&gt;</code>. Base64 is reversible encoding, not encryption — always pair it with TLS.</p>
+      </details>
+      <details>
+        <summary>Why does my decoded password look wrong, and can I use Unicode?</summary>
+        <p>Most servers follow RFC 7617 and treat the credentials as UTF-8, which this tool tries first and falls back to raw byte output when the payload is not valid UTF-8. If the user-id itself contains a colon, servers split on the first colon and the credential is ambiguous — this tool warns you when that happens. Missing Base64 padding and URL-safe <code>-</code>/<code>_</code> characters are normalized automatically.</p>
+      </details>
+    </section>
+  </main>
+
+  <footer id="site-footer"></footer>
+
+  <script>
+  (function () {
+    "use strict";
+    var $ = function (id) { return document.getElementById(id); };
+    var esc = function (s) {
+      return String(s).replace(/[&<>"']/g, function (c) {
+        return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+      });
+    };
+
+    function b64encodeUtf8(str) {
+      var bytes = new TextEncoder().encode(str), bin = "";
+      for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      return btoa(bin);
+    }
+
+    function b64decodeUtf8(input, strict) {
+      var s = String(input).replace(/\s+/g, "").replace(/-/g, "+").replace(/_/g, "/");
+      if (!s) throw new Error("empty Base64 payload");
+      if (!/^[A-Za-z0-9+/]+={0,2}$/.test(s)) throw new Error("payload contains non-Base64 characters");
+      s = s.replace(/=+$/, "");
+      if (s.length % 4 === 1) throw new Error("invalid Base64 length");
+      while (s.length % 4 !== 0) s += "=";
+      var bin = atob(s);
+      var bytes = Uint8Array.from(bin, function (c) { return c.charCodeAt(0); });
+      try {
+        return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+      } catch (e) {
+        if (strict) throw new Error("payload is not valid UTF-8 text");
+        return bin;
+      }
+    }
+
+    function shellQuote(s) { return "'" + String(s).replace(/'/g, "'\\''") + "'"; }
+
+    function looksPrintable(s) { return typeof s === "string" && s.length > 0 && !/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\uFFFD]/.test(s); }
+
+    function bytesOf(s) { return new TextEncoder().encode(s).length; }
+
+    var scheme = "basic";
+    var OUT = { header: "", curl: "", fetch: "" };
+    var decodedCopy = "";
+
+    function build() {
+      var name = "Authorization", value = "", b64 = "", status = "", cls = "status-ok";
+      if (scheme === "basic") {
+        var u = $("username").value, p = $("password").value;
+        b64 = b64encodeUtf8(u + ":" + p);
+        value = "Basic " + b64;
+        if (!u) { status = "Add a username — the credential is currently empty."; cls = "status-err"; }
+        else if (u.indexOf(":") !== -1) { status = 'Username contains ":" — RFC 7617 forbids colons in the user-id.'; cls = "status-err"; }
+        else status = "Valid RFC 7617 credential from " + bytesOf(u + ":" + p) + " UTF-8 bytes.";
+      } else if (scheme === "bearer") {
+        var t = $("token").value.trim();
+        value = "Bearer " + t;
+        if (!t) { status = "Paste a bearer token to build the header."; cls = "status-err"; }
+        else if (/\s/.test(t)) { status = "Token contains whitespace — bearer tokens are a single opaque string."; cls = "status-err"; }
+        else status = "Bearer token attached (" + t.length + " characters).";
+      } else {
+        name = $("key-name").value.trim();
+        value = $("key-value").value;
+        if (!name || !/^[A-Za-z0-9!#$%&'*+.^_`|~-]+$/.test(name)) {
+          status = "Invalid header name — use RFC 7230 token characters only."; cls = "status-err";
+        } else if (!value.trim()) {
+          status = "Enter the API key value."; cls = "status-err";
+        } else {
+          status = "Custom header ready — send it exactly as shown.";
+        }
+      }
+      return { name: name, value: value, b64: b64, status: status, cls: cls };
+    }
+
+    function renderEnc() {
+      var h = build();
+      var line = h.name + ": " + h.value;
+      var url = $("target-url").value.trim() || "https://api.example.com/v1/me";
+
+      $("header-out").textContent = line;
+      $("b64-out").textContent = h.b64 || (scheme === "apikey" ? "not used — API keys are sent verbatim" : "not used — bearer tokens are sent verbatim");
+      $("len-out").textContent = bytesOf(line) + " bytes on the wire";
+      $("enc-status").innerHTML = '<span class="' + h.cls + '">' + (h.cls === "status-ok" ? "\u2713 " : "\u26A0 ") + esc(h.status) + "</span>";
+
+      OUT.header = line;
+      OUT.curl = "curl -H " + shellQuote(line) + " " + shellQuote(url);
+      OUT.fetch = [
+        "const res = await fetch(" + JSON.stringify(url) + ", {",
+        '  method: "GET",',
+        "  headers: {",
+        "    " + JSON.stringify(h.name) + ": " + JSON.stringify(h.value),
+        "  },",
+        "});",
+        "",
+        'if (!res.ok) throw new Error("HTTP " + res.status);',
+        "const data = await res.json();",
+        "console.log(data);"
+      ].join("\n");
+
+      $("curl-out").textContent = OUT.curl;
+      $("fetch-out").textContent = OUT.fetch;
+    }
+
+    function addCard(cards, label, val) {
+      cards.push(
+        '<div class="stat"><div class="stat-label">' + esc(label) + "</div>" +
+        '<div class="mono" style="font-size:13px;word-break:break-all;font-weight:600">' + esc(val) + "</div></div>"
+      );
+    }
+
+    function prettyJson(b64) {
+      try { return JSON.stringify(JSON.parse(b64decodeUtf8(b64, true)), null, 2); } catch (e) { return null; }
+    }
+
+    function renderDec() {
+      var raw = $("decode-input").value.trim();
+      var out = $("decode-out"), st = $("decode-status"), extra = $("decode-extra");
+      out.innerHTML = "";
+      extra.innerHTML = "";
+      decodedCopy = "";
+
+      if (!raw) {
+        st.innerHTML = '<span class="status-err">\u26A0 Paste a header line or Base64 value to inspect it.</span>';
+        return;
+      }
+
+      var name = "Authorization", value = raw, m = raw.match(/^([A-Za-z0-9!#$%&'*+.^_`|~-]+)\s*:\s*([\s\S]+)$/);
+      if (m) { name = m[1]; value = m[2].trim(); }
+
+      var schemeName = "Raw value", payload = value;
+      var sm = value.match(/^([A-Za-z][A-Za-z0-9._-]*)\s+([\s\S]+)$/);
+      if (sm) { schemeName = sm[1]; payload = sm[2].trim(); }
+
+      var cards = [];
+      addCard(cards, "Header name", name);
+      addCard(cards, "Scheme", schemeName);
+
+      if (schemeName.toLowerCase() === "basic") {
+        try {
+          var text = b64decodeUtf8(payload);
+          var i = text.indexOf(":");
+          if (i === -1) {
+            addCard(cards, "Decoded text", text);
+            st.innerHTML = '<span class="status-err">\u26A0 No ":" separator found — not a standard user:password pair.</span>';
+          } else {
+            var user = text.slice(0, i), pass = text.slice(i + 1);
+            addCard(cards, "Username", user);
+            addCard(cards, "Password", pass);
+            addCard(cards, "Payload size", bytesOf(text) + " bytes");
+            decodedCopy = text;
+            st.innerHTML = '<span class="status-ok">\u2713 Decoded Basic credentials.</span>' +
+              (user.indexOf(":") !== -1 ? ' <span class="status-err">Ambiguous user-id contains ":".</span>' : "");
+          }
+        } catch (e) {
+          st.innerHTML = '<span class="status-err">\u26A0 Cannot decode: ' + esc(e.message) + "</span>";
+        }
+      } else if (schemeName.toLowerCase() === "bearer") {
+        var jwtParts = payload.split(".");
+        var jwtHtml = "";
+        if (jwtParts.length === 3) {
+          var head = prettyJson(jwtParts[0]), body = prettyJson(jwtParts[1]);
+          if (head || body) {
+            addCard(cards, "Token type", "JWT (3 segments)");
+            jwtHtml = '<div style="margin-top:14px">' +
+              '<div class="stat-label">JWT header</div><pre class="code-block mono">' + esc(head || "(unreadable)") + "</pre>" +
+              '<div class="stat-label" style="margin-top:10px">JWT payload (not verified)</div><pre class="code-block mono">' + esc(body || "(unreadable)") + "</pre>" +
+              "</div>";
+          }
+        }
+        if (!jwtHtml) {
+          try {
+            var dec = b64decodeUtf8(payload, true);
+            if (looksPrintable(dec)) { addCard(cards, "Decoded token", dec); decodedCopy = dec; }
+          } catch (e) { /* opaque token, nothing to decode */ }
+        }
+        addCard(cards, "Token length", payload.length + " chars");
+        extra.innerHTML = jwtHtml;
+        st.innerHTML = '<span class="status-ok">\u2713 Bearer token parsed.</span> JWT payloads are decoded for reading only — signatures are not verified.';
+      } else {
+        var decoded = null;
+        try {
+          var d = b64decodeUtf8(payload, true);
+          if (looksPrintable(d)) decoded = d;
+        } catch (e) { /* not Base64 */ }
+        if (decoded !== null) {
+          addCard(cards, "Decoded value", decoded);
+          decodedCopy = decoded;
+          st.innerHTML = '<span class="status-ok">\u2713 Value decoded as Base64.</span>';
+        } else {
+          addCard(cards, "Value", payload);
+          decodedCopy = payload;
+          st.innerHTML = '<span class="status-ok">\u2713 Header read as plain text (no Base64 payload detected).</span>';
+        }
+        addCard(cards, "Value length", payload.length + " chars");
+      }
+
+      out.innerHTML = cards.join("");
+    }
+
+    function syncFields() {
+      $("field-basic").hidden = scheme !== "basic";
+      $("field-bearer").hidden = scheme !== "bearer";
+      $("field-apikey").hidden = scheme !== "apikey";
+      Array.prototype.forEach.call(document.querySelectorAll("#scheme-row .chip"), function (b) {
+        b.classList.toggle("active", b.dataset.scheme === scheme);
+      });
+      renderEnc();
+    }
+
+    document.getElementById("scheme-row").addEventListener("click", function (e) {
+      var btn = e.target.closest("button[data-scheme]");
+      if (!btn) return;
+      scheme = btn.dataset.scheme;
+      syncFields();
+    });
+
+    ["username", "password", "token", "key-name", "key-value", "target-url"].forEach(function (id) {
+      $(id).addEventListener("input", renderEnc);
+    });
+
+    $("decode-input").addEventListener("input", renderDec);
+
+    $("copy-header").addEventListener("click", function () { window.DFCopy(OUT.header, this); });
+    $("copy-curl").addEventListener("click", function () { window.DFCopy(OUT.curl, this); });
+    $("copy-fetch").addEventListener("click", function () { window.DFCopy(OUT.fetch, this); });
+    $("copy-decoded").addEventListener("click", function () { window.DFCopy(decodedCopy || $("decode-input").value.trim(), this); });
+
+    var SAMPLES = {
+      basic: "Authorization: Basic " + b64encodeUtf8("admin:s3cr3t-pass"),
+      bearer: "Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiaWF0IjoxNTE2MjM5MDIyfQ.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c",
+      apikey: "X-API-Key: sk_live_9f3c2a7b41e8"
+    };
+
+    Array.prototype.forEach.call(document.querySelectorAll("[data-sample]"), function (btn) {
+      btn.addEventListener("click", function () {
+        $("decode-input").value = SAMPLES[btn.dataset.sample];
+        renderDec();
+      });
+    });
+
+    syncFields();
+    renderDec();
+  })();
+  </script>
+</body>
+</html>

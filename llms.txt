@@ -34,3 +34,4 @@
 - [URL Parser, Query String Editor & UTM Campaign Builder](https://tools.robinapi.top/tools/url-query-utm-parser-builder.html) (Web): Break down complex URLs into editable query parameters, decode percent-encoding, and export clean links.
 - [CORS Policy & Preflight Headers Generator](https://tools.robinapi.top/tools/cors-preflight-debugger.html) (API): Diagnose browser CORS errors and generate exact Access-Control-Allow-Origin/Methods/Headers configs for your backend.
 - [CSV / TSV ↔ GitHub Markdown Table & JSON Converter](https://tools.robinapi.top/tools/markdown-table-csv-converter.html) (Data): Paste spreadsheet rows or CSV text to generate aligned GitHub-Flavored Markdown tables or clean JSON arrays.
+- [HTTP Basic Auth & API Key Header Encoder/Decoder](https://tools.robinapi.top/tools/http-basic-bearer-header-tool.html) (API): Generate and inspect Base64 Basic Authorization headers and curl/fetch snippets offline with zero network calls.

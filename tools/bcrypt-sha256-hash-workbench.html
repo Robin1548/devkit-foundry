@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>SHA-256, SHA-512 &amp; Subresource Integrity (SRI) Hash Generator — DevKit Foundry</title>
+  <meta name="description" content="Compute SHA-256, SHA-384, SHA-512 hex digests and HTML script integrity attributes offline using Web Crypto." />
+  <link rel="stylesheet" href="../assets/style.css" />
+  <script defer src="../assets/shared.js"></script>
+  <link rel="canonical" href="https://tools.robinapi.top/tools/bcrypt-sha256-hash-workbench.html" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="DevKit Foundry" />
+  <meta property="og:title" content="SHA-256, SHA-512 &amp; Subresource Integrity (SRI) Hash Generator — DevKit Foundry" />
+  <meta property="og:description" content="Hash text or files to SHA-256/384/512 and generate ready-to-paste SRI integrity attributes, entirely in your browser." />
+  <meta property="og:url" content="https://tools.robinapi.top/tools/bcrypt-sha256-hash-workbench.html" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="SHA-256, SHA-512 &amp; Subresource Integrity (SRI) Hash Generator — DevKit Foundry" />
+  <meta name="twitter:description" content="Offline SHA-256/384/512 digests plus copy-ready SRI integrity attributes for scripts and stylesheets." />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "SHA-256, SHA-512 & Subresource Integrity (SRI) Hash Generator",
+    "url": "https://tools.robinapi.top/tools/bcrypt-sha256-hash-workbench.html",
+    "applicationCategory": "DeveloperApplication",
+    "operatingSystem": "Any",
+    "description": "Compute SHA-256, SHA-384, SHA-512 hex digests and HTML script integrity attributes offline using Web Crypto.",
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+  }
+  </script>
+</head>
+<body>
+  <header id="site-header" class="topbar"></header>
+  <main class="container">
+    <section class="hero">
+      <span class="badge">Security · Hashing</span>
+      <h1>SHA-256 / SHA-512 &amp; SRI Hash Generator</h1>
+      <p>Hash UTF-8 text or a local file with Web Crypto, then copy hex digests or Subresource Integrity attributes for your <span class="mono">&lt;script&gt;</span> and <span class="mono">&lt;link&gt;</span> tags. Nothing leaves your device.</p>
+    </section>
+
+    <section class="panel">
+      <label class="label" for="payload">Payload (hashed as UTF-8 text)</label>
+      <textarea id="payload" class="input mono" rows="6" spellcheck="false" style="width:100%;resize:vertical;font-size:13.5px;line-height:1.6">const api = "https://tools.robinapi.top";
+console.log("DevKit Foundry · offline hash workbench", api);</textarea>
+
+      <div class="chip-row" id="samples" style="margin-top:12px"></div>
+
+      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:12px">
+        <label class="btn" for="file-input" style="cursor:pointer">Hash a file…</label>
+        <input id="file-input" type="file" style="display:none" />
+        <button id="clear-file" class="btn" type="button" hidden>Back to text</button>
+        <span id="source-note" class="mono" style="font-size:12.5px;color:var(--text-2)"></span>
+      </div>
+
+      <div id="meta" class="mono" style="margin-top:12px;font-size:12.5px;color:var(--text-3)"></div>
+      <div id="status" role="status" aria-live="polite" style="margin-top:8px;font-size:13.5px"></div>
+    </section>
+
+    <section class="panel">
+      <div class="label">Digests</div>
+      <div id="results" class="stat-grid" style="grid-template-columns:1fr;gap:12px;margin-top:10px"></div>
+
+      <label class="label" for="filename" style="margin-top:18px;display:block">Resource path for the HTML tag</label>
+      <input id="filename" class="input mono" style="width:100%;font-size:13.5px" value="/assets/app.js" spellcheck="false" />
+    </section>
+
+    <section class="panel">
+      <label class="label" for="expected">Verify an existing digest or SRI value (optional)</label>
+      <input id="expected" class="input mono" style="width:100%;font-size:13.5px" spellcheck="false" placeholder="e.g. sha384-2hX… or 9f86d081884c7d659a2feaa0c55ad015…" />
+      <div id="verify" role="status" aria-live="polite" style="margin-top:10px;font-size:13.5px"></div>
+    </section>
+
+    <section id="affiliate-slot" class="affiliate-slot" data-tags="hash,sha256,security,web"></section>
+
+    <section class="faq">
+      <details open>
+        <summary>Why do the SRI values look different from the hex digest?</summary>
+        <p>Subresource Integrity uses base64 encoding of the raw digest bytes, prefixed with the algorithm name (for example <span class="mono">sha384-…</span>). Hex is simply the same bytes written as hexadecimal, so both forms are generated here from one computation.</p>
+      </details>
+      <details>
+        <summary>Is my input uploaded anywhere?</summary>
+        <p>No. Hashing runs through the browser's <span class="mono">crypto.subtle</span> API on your device. The page has no backend, no CDN scripts, and no network calls, so pasted secrets and local files never leave the tab.</p>
+      </details>
+    </section>
+  </main>
+  <footer id="site-footer"></footer>
+
+  <script>
+  (function () {
+    "use strict";
+
+    var ALGOS = [
+      { id: "sha256", label: "SHA-256", subtle: "SHA-256" },
+      { id: "sha384", label: "SHA-384", subtle: "SHA-384" },
+      { id: "sha512", label: "SHA-512", subtle: "SHA-512" }
+    ];
+
+    var SAMPLES = [
+      { label: "JS module", text: 'import { hash } from "/assets/hash.js";\nexport default hash("sha384");' },
+      { label: "Inline style", text: ":root{--accent:#e4e4e7;--radius:12px}" },
+      { label: "SRI tag", text: '<script src="/assets/app.js" integrity="" crossorigin="anonymous"><\/script>' }
+    ];
+
+    var payload = document.getElementById("payload");
+    var samplesEl = document.getElementById("samples");
+    var fileInput = document.getElementById("file-input");
+    var clearFileBtn = document.getElementById("clear-file");
+    var sourceNote = document.getElementById("source-note");
+    var metaEl = document.getElementById("meta");
+    var statusEl = document.getElementById("status");
+    var resultsEl = document.getElementById("results");
+    var filenameEl = document.getElementById("filename");
+    var expectedEl = document.getElementById("expected");
+    var verifyEl = document.getElementById("verify");
+
+    var encoder = new TextEncoder();
+    var source = { kind: "text", bytes: null, name: "" };
+    var out = {};
+    var runId = 0;
+    var timer = null;
+
+    function toHex(u8) {
+      var s = "";
+      for (var i = 0; i < u8.length; i++) s += u8[i].toString(16).padStart(2, "0");
+      return s;
+    }
+
+    function toBase64(u8) {
+      var s = "", chunk = 0x8000;
+      for (var i = 0; i < u8.length; i += chunk) {
+        s += String.fromCharCode.apply(null, u8.subarray(i, i + chunk));
+      }
+      return btoa(s);
+    }
+
+    function bytesNow() {
+      if (source.kind === "file" && source.bytes) return source.bytes;
+      return encoder.encode(payload.value);
+    }
+
+    function tagFor(algo) {
+      var rec = out[algo.id];
+      if (!rec) return "";
+      var path = filenameEl.value.trim() || "/assets/app.js";
+      return '<script src="' + path + '" integrity="' + rec.sri + '" crossorigin="anonymous"><\/script>';
+    }
+
+    function renderSkeleton() {
+      resultsEl.innerHTML = ALGOS.map(function (a) {
+        return '<div class="card" style="padding:14px">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">' +
+            '<strong style="font-size:14px">' + a.label + '</strong>' +
+            '<div class="chip-row" style="gap:8px">' +
+              '<button class="btn" type="button" data-copy="hex" data-algo="' + a.id + '">Copy hex</button>' +
+              '<button class="btn" type="button" data-copy="sri" data-algo="' + a.id + '">Copy SRI</button>' +
+              '<button class="btn" type="button" data-copy="tag" data-algo="' + a.id + '">Copy tag</button>' +
+            '</div>' +
+          '</div>' +
+          '<div class="mono" data-field="hex" data-algo="' + a.id + '" style="margin-top:10px;font-size:12.5px;word-break:break-all;color:var(--text)">—</div>' +
+          '<div class="mono" data-field="sri" data-algo="' + a.id + '" style="margin-top:6px;font-size:12px;word-break:break-all;color:var(--text-2)">—</div>' +
+        '</div>';
+      }).join("");
+    }
+
+    function field(algo, name) {
+      return resultsEl.querySelector('[data-field="' + name + '"][data-algo="' + algo + '"]');
+    }
+
+    function setMeta(bytes) {
+      var label = source.kind === "file" ? "file · " + source.name : "text";
+      metaEl.textContent = label + " · " + bytes.length.toLocaleString() + " bytes" +
+        (source.kind === "text" ? " · " + payload.value.length.toLocaleString() + " characters" : "");
+    }
+
+    function compareExpected() {
+      var raw = expectedEl.value.trim();
+      if (!raw) {
+        verifyEl.innerHTML = '<span style="color:var(--text-3)">Paste a digest to check it against the current payload.</span>';
+        return;
+      }
+      var cleaned = raw.replace(/^integrity\s*=\s*/i, "").replace(/^["']|["']$/g, "").trim();
+      var hit = null;
+      var parts = cleaned.match(/^([a-z0-9]+)-(.+)$/i);
+      var prefix = parts ? parts[1].toLowerCase() : "";
+      var body = parts ? parts[2] : cleaned;
+      ALGOS.forEach(function (a) {
+        var rec = out[a.id];
+        if (!rec || hit) return;
+        if (prefix) {
+          if (prefix === a.id && body === rec.b64) hit = a;
+        } else if (body.toLowerCase() === rec.hex) {
+          hit = a;
+        }
+      });
+      if (!out.sha256) {
+        verifyEl.innerHTML = '<span style="color:var(--text-3)">Waiting for a digest…</span>';
+      } else if (hit) {
+        verifyEl.innerHTML = '<span class="status-ok">✓ Match — this ' + hit.label + ' value belongs to the current payload.</span>';
+      } else {
+        verifyEl.innerHTML = '<span class="status-err">✗ No match against SHA-256, SHA-384 or SHA-512 of the current payload.</span>';
+      }
+    }
+
+    function paint() {
+      ALGOS.forEach(function (a) {
+        var rec = out[a.id];
+        var hexEl = field(a.id, "hex");
+        var sriEl = field(a.id, "sri");
+        if (!hexEl || !sriEl) return;
+        hexEl.textContent = rec ? rec.hex : "—";
+        sriEl.textContent = rec ? rec.sri : "—";
+      });
+      compareExpected();
+    }
+
+    async function update() {
+      var myRun = ++runId;
+      var bytes = bytesNow();
+      setMeta(bytes);
+
+      if (!(window.crypto && window.crypto.subtle && window.crypto.subtle.digest)) {
+        statusEl.innerHTML = '<span class="status-err">Web Crypto is unavailable in this context. Open the page over HTTPS or localhost to hash locally.</span>';
+        return;
+      }
+
+      var started = performance.now();
+      try {
+        var digests = await Promise.all(ALGOS.map(function (a) {
+          return crypto.subtle.digest(a.subtle, bytes);
+        }));
+        if (myRun !== runId) return;
+        out = {};
+        ALGOS.forEach(function (a, i) {
+          var u8 = new Uint8Array(digests[i]);
+          var b64 = toBase64(u8);
+          out[a.id] = {
+            hex: toHex(u8),
+            b64: b64,
+            sri: a.id + "-" + b64
+          };
+        });
+        var ms = Math.max(0.1, performance.now() - started).toFixed(1);
+        statusEl.innerHTML = '<span class="status-ok">✓ ' + (bytes.length === 0 ? "Hashed 0 bytes (empty input)." : "Hashed " + bytes.length.toLocaleString() + " bytes.") + '</span> <span style="color:var(--text-3)">' + ms + ' ms · client-side only</span>';
+        paint();
+      } catch (err) {
+        if (myRun !== runId) return;
+        out = {};
+        paint();
+        statusEl.innerHTML = '<span class="status-err">Hashing failed: ' + String(err && err.message ? err.message : err) + '</span>';
+      }
+    }
+
+    function schedule() {
+      clearTimeout(timer);
+      timer = setTimeout(update, 120);
+    }
+
+    samplesEl.innerHTML = SAMPLES.map(function (s, i) {
+      return '<button class="chip" type="button" data-sample="' + i + '">' + s.label + '</button>';
+    }).join("");
+
+    samplesEl.addEventListener("click", function (e) {
+      var btn = e.target.closest("[data-sample]");
+      if (!btn) return;
+      var sample = SAMPLES[Number(btn.dataset.sample)];
+      payload.value = sample.text;
+      payload.disabled = false;
+      fileInput.value = "";
+      source = { kind: "text", bytes: null, name: "" };
+      clearFileBtn.hidden = true;
+      sourceNote.textContent = "";
+      update();
+    });
+
+    payload.addEventListener("input", function () {
+      if (source.kind !== "text") {
+        source = { kind: "text", bytes: null, name: "" };
+        fileInput.value = "";
+        clearFileBtn.hidden = true;
+        sourceNote.textContent = "";
+      }
+      schedule();
+    });
+
+    fileInput.addEventListener("change", function () {
+      var file = fileInput.files && fileInput.files[0];
+      if (!file) return;
+      var reader = new FileReader();
+      reader.onload = function () {
+        source = { kind: "file", bytes: new Uint8Array(reader.result), name: file.name };
+        sourceNote.textContent = file.name + " · " + file.size.toLocaleString() + " bytes";
+        clearFileBtn.hidden = false;
+        update();
+      };
+      reader.onerror = function () {
+        statusEl.innerHTML = '<span class="status-err">Could not read that file. Try a different one.</span>';
+      };
+      reader.readAsArrayBuffer(file);
+    });
+
+    clearFileBtn.addEventListener("click", function () {
+      fileInput.value = "";
+      source = { kind: "text", bytes: null, name: "" };
+      clearFileBtn.hidden = true;
+      sourceNote.textContent = "";
+      payload.disabled = false;
+      update();
+    });
+
+    resultsEl.addEventListener("click", function (e) {
+      var btn = e.target.closest("[data-copy]");
+      if (!btn) return;
+      var algo = btn.dataset.algo;
+      var rec = out[algo];
+      if (!rec) return;
+      var kind = btn.dataset.copy;
+      var text = kind === "hex" ? rec.hex : kind === "sri" ? rec.sri : tagFor({ id: algo });
+      if (text) window.DFCopy(text, btn);
+    });
+
+    filenameEl.addEventListener("input", function () {
+      if (Object.keys(out).length) compareExpected();
+    });
+
+    expectedEl.addEventListener("input", compareExpected);
+
+    payload.addEventListener("dragover", function (e) { e.preventDefault(); });
+    payload.addEventListener("drop", function (e) {
+      var file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      if (!file) return;
+      e.preventDefault();
+      var reader = new FileReader();
+      reader.onload = function () {
+        source = { kind: "file", bytes: new Uint8Array(reader.result), name: file.name };
+        sourceNote.textContent = file.name + " · " + file.size.toLocaleString() + " bytes";
+        clearFileBtn.hidden = false;
+        update();
+      };
+      reader.readAsArrayBuffer(file);
+    });
+
+    renderSkeleton();
+    update();
+  })();
+  </script>
+</body>
+</html>

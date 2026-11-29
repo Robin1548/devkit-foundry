@@ -506,6 +506,19 @@
         "data"
       ],
       "createdAt": "2026-11-29"
+    },
+    {
+      "slug": "bcrypt-sha256-hash-workbench",
+      "title": "SHA-256, SHA-512 & Subresource Integrity (SRI) Hash Generator",
+      "description": "Compute SHA-256, SHA-384, SHA-512 hex digests and HTML script integrity attributes offline using Web Crypto.",
+      "category": "Security",
+      "tags": [
+        "hash",
+        "sha256",
+        "security",
+        "web"
+      ],
+      "createdAt": "2026-11-29"
     }
   ]
 }

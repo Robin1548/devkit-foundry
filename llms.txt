@@ -41,3 +41,4 @@
 - [Multiline Prompt & Code to JSON String Escaper](https://tools.robinapi.top/tools/ai-prompt-json-escaper.html) (AI): Escape or unescape multiline LLM system prompts, code blocks, and quotes for safe JSON API payloads.
 - [Unix Epoch Timestamp ↔ ISO-8601 & Timezone Converter](https://tools.robinapi.top/tools/unix-timestamp-iso8601-tool.html) (Data): Convert seconds/milliseconds epoch timestamps between UTC, Beijing (UTC+8), and local timezones instantly.
 - [Server Log Pattern Extractor & JSONL Filter](https://tools.robinapi.top/tools/regex-log-extractor.html) (DevOps): Paste Nginx, systemd, or JSONL logs, extract matching fields with regex capture groups, and export CSV/JSON.
+- [SHA-256, SHA-512 & Subresource Integrity (SRI) Hash Generator](https://tools.robinapi.top/tools/bcrypt-sha256-hash-workbench.html) (Security): Compute SHA-256, SHA-384, SHA-512 hex digests and HTML script integrity attributes offline using Web Crypto.

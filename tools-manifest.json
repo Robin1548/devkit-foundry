@@ -126,6 +126,20 @@
         "dev"
       ],
       "createdAt": "2026-11-29"
+    },
+    {
+      "slug": "evm-wei-gwei-usdc-converter",
+      "title": "EVM Wei, Gwei, ETH & 6-Decimal USDC Unit Converter",
+      "description": "Convert instantly between Wei, Gwei, ETH, and 6-decimal ERC-20 token units like USDC/USDT with BigInt precision.",
+      "category": "Web3",
+      "tags": [
+        "web3",
+        "ethereum",
+        "usdc",
+        "base",
+        "dev"
+      ],
+      "createdAt": "2026-11-29"
     }
   ]
 }

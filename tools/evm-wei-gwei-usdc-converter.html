@@ -1,0 +1,378 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>EVM Wei, Gwei, ETH &amp; 6-Decimal USDC Unit Converter — DevKit Foundry</title>
+  <meta name="description" content="Convert instantly between Wei, Gwei, ETH, and 6-decimal ERC-20 token units like USDC/USDT with BigInt precision." />
+  <link rel="stylesheet" href="../assets/style.css" />
+  <script defer src="../assets/shared.js"></script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "EVM Wei, Gwei, ETH & 6-Decimal USDC Unit Converter",
+    "description": "Convert instantly between Wei, Gwei, ETH, and 6-decimal ERC-20 token units like USDC/USDT with BigInt precision.",
+    "applicationCategory": "DeveloperApplication",
+    "operatingSystem": "Any",
+    "browserRequirements": "Requires JavaScript",
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+    "featureList": [
+      "Exact BigInt conversion between Wei, Gwei, ETH and 6-decimal ERC-20 units",
+      "Custom token decimals for any ERC-20 contract",
+      "Gas cost calculator from gas limit and Gwei price",
+      "One-click copy of every converted value"
+    ]
+  }
+  </script>
+</head>
+<body>
+  <header id="site-header" class="topbar"></header>
+  <main class="container">
+    <section class="hero">
+      <span class="badge">Web3 · Ethereum</span>
+      <h1>EVM Wei, Gwei, ETH &amp; 6-Decimal USDC Converter</h1>
+      <p>Type any amount and read it as Wei, Gwei, ETH, and 6-decimal ERC-20 units. Every step is integer BigInt math, so 18-decimal balances never drift through floating-point rounding.</p>
+    </section>
+
+    <section class="panel">
+      <label class="label" for="amount-input">Amount</label>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <input id="amount-input" class="input mono" style="flex:1;min-width:220px;font-size:18px"
+               value="1.5" inputmode="decimal" autocomplete="off" spellcheck="false" aria-label="Amount to convert" />
+        <select id="unit-select" class="input mono" style="width:auto;min-width:235px;font-size:15px" aria-label="Unit of the amount">
+          <option value="eth" selected>ETH (18 decimals)</option>
+          <option value="gwei">Gwei (9 decimals)</option>
+          <option value="wei">Wei (0 decimals)</option>
+          <option value="usdc">USDC / USDT (6 decimals)</option>
+          <option value="custom">Custom token decimals</option>
+        </select>
+      </div>
+
+      <div id="custom-row" style="display:none;margin-top:12px;max-width:240px">
+        <label class="label" for="custom-decimals">Token decimals (0–36)</label>
+        <input id="custom-decimals" class="input mono" type="number" min="0" max="36" step="1" value="6" />
+      </div>
+
+      <div class="chip-row" style="margin-top:14px" id="presets"></div>
+
+      <div id="convert-status" aria-live="polite" style="margin-top:16px;font-size:13.5px"></div>
+      <div id="convert-results" class="stat-grid" style="grid-template-columns:repeat(auto-fit,minmax(230px,1fr))"></div>
+
+      <p style="margin:16px 0 0;font-size:12.5px;color:var(--text-3);line-height:1.6">
+        1 ETH = 1,000,000,000 Gwei = 10<sup>18</sup> Wei · 1 Gwei = 10<sup>9</sup> Wei · 1 USDC = 10<sup>6</sup> base units.
+        Every row shows the <em>same raw integer</em> with the decimal point moved to that unit's precision — no price or
+        exchange-rate conversion is applied (1,000,000 raw units reads as 1 USDC and as 0.000000000001 ETH).
+      </p>
+    </section>
+
+    <section class="panel">
+      <h2 style="margin:0 0 4px;font-size:17px;letter-spacing:-0.015em">Gas cost calculator</h2>
+      <p style="margin:0 0 16px;color:var(--text-2);font-size:13.5px">Cost = gas limit × gas price. The product stays an exact integer count of Wei until it is formatted.</p>
+
+      <div class="split" style="gap:12px">
+        <div>
+          <label class="label" for="gas-limit">Gas limit (units)</label>
+          <input id="gas-limit" class="input mono" value="21000" inputmode="numeric" autocomplete="off" spellcheck="false" />
+        </div>
+        <div>
+          <label class="label" for="gas-price">Gas price (Gwei)</label>
+          <input id="gas-price" class="input mono" value="12" inputmode="decimal" autocomplete="off" spellcheck="false" />
+        </div>
+        <div>
+          <label class="label" for="eth-price">ETH price (USD)</label>
+          <input id="eth-price" class="input mono" value="3200" inputmode="decimal" autocomplete="off" spellcheck="false" />
+        </div>
+      </div>
+
+      <div id="gas-results" class="stat-grid" style="grid-template-columns:repeat(auto-fit,minmax(210px,1fr))"></div>
+    </section>
+
+    <section id="affiliate-slot" class="affiliate-slot" data-tags="web3,ethereum,usdc,base,dev"></section>
+
+    <section class="faq">
+      <details open>
+        <summary>Why do USDC and USDT use 6 decimals instead of 18?</summary>
+        <p>ERC-20 contracts declare their own <span class="mono">decimals()</span>. ETH and most 18-decimal tokens use 10<sup>18</sup> base units, while USDC and USDT on Ethereum, Base, Arbitrum, and Optimism use 6 — so 1 USDC = 1,000,000 base units. Always read <span class="mono">decimals()</span> from the contract before doing math; the "Custom token decimals" option here covers anything else.</p>
+      </details>
+      <details>
+        <summary>Does this converter lose precision on very large amounts?</summary>
+        <p>No. Inputs are parsed straight into a BigInt integer count of the smallest unit and every row is derived from that integer, so values like 123,456,789.123456789123456789 ETH stay exact. Nothing is ever stored as a JavaScript float, and the only "rounding" that can happen is rejecting digits finer than the unit you selected.</p>
+      </details>
+    </section>
+  </main>
+  <footer id="site-footer"></footer>
+
+  <script>
+    (function () {
+      "use strict";
+
+      var UNITS = {
+        wei: { label: "Wei", decimals: 0 },
+        gwei: { label: "Gwei", decimals: 9 },
+        eth: { label: "ETH", decimals: 18 },
+        usdc: { label: "USDC / USDT", decimals: 6 },
+        custom: { label: "Custom token", decimals: 6 }
+      };
+
+      var PRESETS = [
+        { label: "1 ETH", unit: "eth", value: "1" },
+        { label: "0.05 ETH", unit: "eth", value: "0.05" },
+        { label: "1 Gwei", unit: "gwei", value: "1" },
+        { label: "30 Gwei", unit: "gwei", value: "30" },
+        { label: "1 USDC", unit: "usdc", value: "1" },
+        { label: "1,000 USDC", unit: "usdc", value: "1000" },
+        { label: "1 Wei", unit: "wei", value: "1" }
+      ];
+
+      var amountEl = document.getElementById("amount-input");
+      var unitEl = document.getElementById("unit-select");
+      var customRow = document.getElementById("custom-row");
+      var customEl = document.getElementById("custom-decimals");
+      var presetsEl = document.getElementById("presets");
+      var statusEl = document.getElementById("convert-status");
+      var resultsEl = document.getElementById("convert-results");
+
+      var gasLimitEl = document.getElementById("gas-limit");
+      var gasPriceEl = document.getElementById("gas-price");
+      var ethPriceEl = document.getElementById("eth-price");
+      var gasResultsEl = document.getElementById("gas-results");
+
+      var unitKey = "eth";
+      var customDecimals = 6;
+
+      var POW10 = [];
+      for (var i = 0; i <= 80; i++) POW10.push(BigInt(10) ** BigInt(i));
+
+      function pow10(n) {
+        return n <= 80 ? POW10[n] : BigInt(10) ** BigInt(n);
+      }
+
+      function currentDecimals() {
+        return unitKey === "custom" ? customDecimals : UNITS[unitKey].decimals;
+      }
+
+      function unitLabel() {
+        return unitKey === "custom" ? "token (" + customDecimals + " decimals)" : UNITS[unitKey].label;
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      /* Parse a human decimal string into an exact integer count of base units. */
+      function parseAmount(raw, decimals) {
+        var cleaned = String(raw).trim().replace(/[\s_]/g, "");
+        if (!cleaned) return { ok: false, error: "Enter a number." };
+
+        if (cleaned.indexOf(",") !== -1) {
+          if (!/^[+-]?\d{1,3}(,\d{3})*(\.\d*)?$/.test(cleaned)) {
+            return { ok: false, error: "Commas are thousands separators here; use a period for decimals, e.g. 1,250.75." };
+          }
+          cleaned = cleaned.replace(/,/g, "");
+        }
+
+        var m = /^([+-]?)(\d*)(?:\.(\d*))?$/.exec(cleaned);
+        if (!m || (m[2] === "" && (m[3] === undefined || m[3] === ""))) {
+          return { ok: false, error: "Use plain digits with an optional decimal point (no exponents), e.g. 1.25." };
+        }
+
+        var sign = m[1] === "-" ? -1n : 1n;
+        var intPart = m[2] || "0";
+        var frac = m[3] || "";
+
+        if (frac.length > decimals) {
+          if (/[1-9]/.test(frac.slice(decimals))) {
+            return {
+              ok: false,
+              error: decimals === 0
+                ? "Wei is the smallest unit, so this amount must be a whole number of Wei."
+                : "This unit supports " + decimals + " decimal place" + (decimals === 1 ? "" : "s") +
+                  "; remove the extra digits or switch to a finer unit."
+            };
+          }
+          frac = frac.slice(0, decimals);
+        }
+
+        while (frac.length < decimals) frac += "0";
+
+        try {
+          return { ok: true, value: sign * BigInt(intPart + frac) };
+        } catch (err) {
+          return { ok: false, error: "Could not parse that number." };
+        }
+      }
+
+      /* Place the decimal point of an integer base-unit count at `toDec` digits. */
+      function placeDecimal(base, toDec) {
+        var neg = base < 0n;
+        var s = (neg ? -base : base).toString();
+        if (toDec > 0) s = s.padStart(toDec + 1, "0");
+        return {
+          neg: neg,
+          intStr: (toDec > 0 ? s.slice(0, s.length - toDec) : s) || "0",
+          fracStr: toDec > 0 ? s.slice(s.length - toDec) : ""
+        };
+      }
+
+      function groupDigits(str) {
+        return str.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+      }
+
+      function fractionOf(sc, minFrac) {
+        var frac = sc.fracStr.replace(/0+$/, "");
+        if (minFrac && frac.length < minFrac) frac = frac.padEnd(minFrac, "0");
+        return frac;
+      }
+
+      function isZero(sc, frac) {
+        return sc.intStr === "0" && frac === "";
+      }
+
+      function formatScaled(sc, minFrac) {
+        var frac = fractionOf(sc, minFrac || 0);
+        var body = groupDigits(sc.intStr) + (frac ? "." + frac : "");
+        return (sc.neg && !isZero(sc, frac) ? "-" : "") + body;
+      }
+
+      function plainScaled(sc, minFrac) {
+        var frac = fractionOf(sc, minFrac || 0);
+        var body = sc.intStr + (frac ? "." + frac : "");
+        return (sc.neg && !isZero(sc, frac) ? "-" : "") + body;
+      }
+
+      function cardHtml(title, sc, minFrac) {
+        return '<div class="stat">' +
+          '<div class="stat-label">' + title + "</div>" +
+          '<div class="mono" style="font-size:16px;font-weight:600;line-height:1.35;word-break:break-all">' +
+          formatScaled(sc, minFrac) + "</div>" +
+          '<button class="chip" type="button" data-copy="' + plainScaled(sc, minFrac) +
+          '" style="margin-top:10px">Copy</button>' +
+          "</div>";
+      }
+
+      function errorCard(message) {
+        return '<div class="stat"><span class="status-err" style="font-size:13px">' + message + "</span></div>";
+      }
+
+      /* ---------- Unit converter ---------- */
+
+      function evaluate() {
+        if (unitKey === "custom" && !Number.isInteger(customDecimals)) {
+          statusEl.innerHTML = '<span class="status-err">Enter token decimals as a whole number between 0 and 36.</span>';
+          resultsEl.innerHTML = "";
+          return;
+        }
+
+        var dec = currentDecimals();
+        var parsed = parseAmount(amountEl.value, dec);
+
+        if (!parsed.ok) {
+          statusEl.innerHTML = '<span class="status-err">' + parsed.error + "</span>";
+          resultsEl.innerHTML = "";
+          return;
+        }
+
+        var base = parsed.value;
+        var wei = placeDecimal(base, 0);
+
+        statusEl.innerHTML = '<span class="status-ok">Read <strong class="mono">' +
+          escapeHtml(amountEl.value.trim()) + "</strong> " + unitLabel() + " as <span class=\"mono\">" +
+          formatScaled(wei) + "</span> wei · raw integer <span class=\"mono\">" +
+          base.toString() + "</span> (" + dec + " decimals).</span>";
+
+        var cards = [];
+        if (unitKey === "custom") cards.push(cardHtml("Token (" + dec + " decimals)", placeDecimal(base, dec), 0));
+        cards.push(cardHtml("Wei (integer)", wei, 0));
+        cards.push(cardHtml("Gwei", placeDecimal(base, 9), 0));
+        cards.push(cardHtml("ETH", placeDecimal(base, 18), 0));
+        cards.push(cardHtml("USDC / USDT (6 decimals)", placeDecimal(base, 6), 0));
+
+        resultsEl.innerHTML = cards.join("");
+      }
+
+      presetsEl.innerHTML = PRESETS.map(function (p) {
+        return '<button class="chip" type="button" data-unit="' + p.unit + '" data-value="' + p.value + '">' + p.label + "</button>";
+      }).join("");
+
+      presetsEl.querySelectorAll("button").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          unitKey = btn.dataset.unit;
+          unitEl.value = unitKey;
+          customRow.style.display = unitKey === "custom" ? "block" : "none";
+          amountEl.value = btn.dataset.value;
+          evaluate();
+        });
+      });
+
+      unitEl.addEventListener("change", function () {
+        unitKey = unitEl.value;
+        customRow.style.display = unitKey === "custom" ? "block" : "none";
+        evaluate();
+      });
+
+      customEl.addEventListener("input", function () {
+        var v = parseInt(customEl.value, 10);
+        customDecimals = Number.isInteger(v) && v >= 0 && v <= 36 ? v : NaN;
+        evaluate();
+      });
+
+      amountEl.addEventListener("input", evaluate);
+
+      /* ---------- Gas cost ---------- */
+
+      function evaluateGas() {
+        var limitRaw = gasLimitEl.value.trim().replace(/[\s,_]/g, "");
+        if (!/^\d+$/.test(limitRaw)) {
+          gasResultsEl.innerHTML = errorCard("Gas limit must be a whole number, e.g. 21000.");
+          return;
+        }
+
+        var price = parseAmount(gasPriceEl.value, 9);
+        if (!price.ok) {
+          gasResultsEl.innerHTML = errorCard("Gas price: " + price.error);
+          return;
+        }
+        if (price.value < 0n) {
+          gasResultsEl.innerHTML = errorCard("Gas price cannot be negative.");
+          return;
+        }
+
+        var costWei = BigInt(limitRaw) * price.value;
+        var cards = [
+          cardHtml("Total cost (ETH)", placeDecimal(costWei, 18), 0),
+          cardHtml("Total cost (Gwei)", placeDecimal(costWei, 9), 0),
+          cardHtml("Total cost (Wei)", placeDecimal(costWei, 0), 0)
+        ];
+
+        var usdPrice = parseAmount(ethPriceEl.value, 6);
+        if (usdPrice.ok && usdPrice.value >= 0n) {
+          cards.push(cardHtml("Total cost (USD)", placeDecimal(costWei * usdPrice.value, 24), 2));
+        } else {
+          cards.push(errorCard("ETH price: enter a non-negative number to see the USD cost."));
+        }
+
+        gasResultsEl.innerHTML = cards.join("");
+      }
+
+      [gasLimitEl, gasPriceEl, ethPriceEl].forEach(function (el) {
+        el.addEventListener("input", evaluateGas);
+      });
+
+      /* ---------- Copy buttons ---------- */
+
+      document.addEventListener("click", function (e) {
+        var btn = e.target && e.target.closest ? e.target.closest("[data-copy]") : null;
+        if (btn && window.DFCopy) window.DFCopy(btn.dataset.copy, btn);
+      });
+
+      evaluate();
+      evaluateGas();
+    })();
+  </script>
+</body>
+</html>

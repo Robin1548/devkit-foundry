@@ -53,14 +53,29 @@
         })
         .slice(0, 2);
 
-      affSlot.innerHTML = picked.map(item => `
-        <a class="affiliate-card" href="${item.url}" target="_blank" rel="noopener sponsored">
-          <span class="badge">${item.badge || "Partner"}</span>
-          <strong>${item.title}</strong>
-          <span style="color:var(--text-2);font-size:13px">${item.desc}</span>
-          <span class="affiliate-cta">${item.cta || "Learn more →"}</span>
-        </a>
-      `).join("");
+      affSlot.innerHTML = picked.map((item, idx) => {
+        if (item.copyText) {
+          return `
+            <button class="affiliate-card" type="button" data-copy-idx="${idx}" style="text-align:left;cursor:pointer;font-family:inherit;color:inherit">
+              <span class="badge">${item.badge || "Support"}</span>
+              <strong>${item.title}</strong>
+              <span style="color:var(--text-2);font-size:13px;word-break:break-all">${item.desc}</span>
+              <span class="affiliate-cta">${item.cta || "Copy →"}</span>
+            </button>`;
+        }
+        return `
+          <a class="affiliate-card" href="${item.url}" target="_blank" rel="noopener sponsored">
+            <span class="badge">${item.badge || "Partner"}</span>
+            <strong>${item.title}</strong>
+            <span style="color:var(--text-2);font-size:13px">${item.desc}</span>
+            <span class="affiliate-cta">${item.cta || "Learn more →"}</span>
+          </a>`;
+      }).join("");
+      affSlot.querySelectorAll("button[data-copy-idx]").forEach(btn => {
+        const item = picked[Number(btn.dataset.copyIdx)];
+        const ctaEl = btn.querySelector(".affiliate-cta");
+        btn.addEventListener("click", () => window.DFCopy(item.copyText, ctaEl));
+      });
     }
 
     const footer = document.getElementById("site-footer");

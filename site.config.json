@@ -1,35 +1,39 @@
 {
-  "domain": "robin1548.github.io/devkit-foundry",
+  "domain": "tools.robinapi.top",
   "siteName": "DevKit Foundry",
   "tagline": "Fast, private, zero-upload browser tools for developers & AI builders.",
   "adsensePublisherId": "",
   "affiliates": [
     {
-      "id": "vps",
-      "badge": "Cloud",
-      "title": "Deploy APIs on fast NVMe VPS",
-      "desc": "Replace placeholder URL with your Vultr / Hetzner / DigitalOcean affiliate link (20%-30% recurring).",
-      "cta": "Get Cloud Credit →",
-      "url": "https://example.com/?ref=YOUR_VPS_AFFILIATE_ID",
+      "id": "sponsor-usdc",
+      "badge": "Support",
+      "title": "Keep DevKit Foundry ad-free & fast",
+      "desc": "Tip USDC / ETH on Base, Arbitrum, Polygon, or Ethereum: 0xb27a297fe9000d9bee6cf1a93aa1fd690a07912f",
+      "cta": "Copy EVM Tip Address →",
+      "copyText": "0xb27a297fe9000d9bee6cf1a93aa1fd690a07912f",
+      "url": "#tip",
       "tags": [
         "ai",
         "dev",
         "cron",
-        "infra"
+        "infra",
+        "security",
+        "json"
       ]
     },
     {
-      "id": "domain",
-      "badge": "Domains",
-      "title": "Zero-markup domains & free edge hosting",
-      "desc": "Replace placeholder URL with your Namecheap / Porkbun / Cloudflare affiliate link.",
-      "cta": "Check Domains →",
-      "url": "https://example.com/?ref=YOUR_DOMAIN_AFFILIATE_ID",
+      "id": "request-tool",
+      "badge": "Open Source",
+      "title": "Need a custom offline developer tool?",
+      "desc": "Request a new zero-upload utility or report an edge case directly on GitHub.",
+      "cta": "Open GitHub Issue →",
+      "url": "https://github.com/Robin1548/devkit-foundry/issues/new",
       "tags": [
         "dev",
         "web",
         "seo",
-        "json"
+        "json",
+        "ai"
       ]
     }
   ]

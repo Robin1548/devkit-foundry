@@ -519,6 +519,19 @@
         "web"
       ],
       "createdAt": "2026-11-29"
+    },
+    {
+      "slug": "pem-x509-cert-decoder",
+      "title": "X.509 PEM Certificate Metadata & Expiry Inspector",
+      "description": "Inspect PEM-encoded SSL/TLS certificates locally to check subject, issuer, SAN domains, and expiration dates.",
+      "category": "Security",
+      "tags": [
+        "tls",
+        "ssl",
+        "security",
+        "devops"
+      ],
+      "createdAt": "2026-11-29"
     }
   ]
 }

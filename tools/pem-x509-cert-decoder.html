@@ -1,0 +1,452 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>X.509 PEM Certificate Metadata &amp; Expiry Inspector — DevKit Foundry</title>
+<meta name="description" content="Inspect PEM-encoded SSL/TLS certificates locally to check subject, issuer, SAN domains, and expiration dates." />
+<link rel="canonical" href="https://tools.robinapi.top/tools/pem-x509-cert-decoder.html" />
+<link rel="stylesheet" href="../assets/style.css" />
+<script defer src="../assets/shared.js"></script>
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="DevKit Foundry" />
+<meta property="og:title" content="X.509 PEM Certificate Metadata &amp; Expiry Inspector — DevKit Foundry" />
+<meta property="og:description" content="Decode PEM certificates in your browser: subject, issuer, SANs, key size, fingerprints, and expiry countdown." />
+<meta property="og:url" content="https://tools.robinapi.top/tools/pem-x509-cert-decoder.html" />
+<meta name="twitter:card" content="summary" />
+<meta name="twitter:title" content="X.509 PEM Certificate Metadata &amp; Expiry Inspector" />
+<meta name="twitter:description" content="Local-only PEM certificate inspector: SANs, issuer chain fields, fingerprints and expiration status." />
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebApplication","name":"X.509 PEM Certificate Metadata & Expiry Inspector","applicationCategory":"SecurityApplication","operatingSystem":"Any","url":"https://tools.robinapi.top/tools/pem-x509-cert-decoder.html","description":"Inspect PEM-encoded SSL/TLS certificates locally to check subject, issuer, SAN domains, and expiration dates.","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}
+</script>
+<style>
+.cert-card{padding:18px;margin-top:16px}
+.chead{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.ctitle{font-size:15px;font-weight:600;word-break:break-all}
+.kv{display:grid;grid-template-columns:165px 1fr;gap:10px;padding:8px 0;border-bottom:1px solid var(--border)}
+.kv .stat-label{margin:0}
+.kvv{font-size:12.5px;word-break:break-word}
+</style>
+</head>
+<body>
+<header id="site-header" class="topbar"></header>
+<main class="container">
+  <section class="hero">
+    <span class="badge">Security · TLS</span>
+    <h1>X.509 PEM Certificate Inspector</h1>
+    <p>Paste a PEM certificate to decode subject, issuer, SAN domains, key strength, fingerprints and an exact expiry countdown — all inside your browser.</p>
+  </section>
+
+  <section class="panel">
+    <label class="label" for="pem">PEM certificate (BEGIN/END CERTIFICATE blocks, or raw base64 DER)</label>
+    <textarea id="pem" class="input mono" rows="9" spellcheck="false" style="width:100%;resize:vertical;font-size:12.5px;line-height:1.5"></textarea>
+    <div class="chip-row" style="margin-top:12px">
+      <button id="copy-btn" class="btn btn-primary" type="button">Copy report</button>
+      <button id="sample-btn" class="btn" type="button">Load sample</button>
+      <button id="clear-btn" class="btn" type="button">Clear</button>
+    </div>
+    <div id="status-line" style="margin-top:14px;font-size:13px"></div>
+    <div id="result"></div>
+  </section>
+
+  <section id="affiliate-slot" class="affiliate-slot" data-tags="tls,ssl,security,devops"></section>
+
+  <section class="faq">
+    <details open>
+      <summary>Is my certificate uploaded to a server?</summary>
+      <p>No. Parsing runs entirely in this page with a hand-written DER reader in vanilla JavaScript; the PEM text never leaves your device, which makes it safe for private or internal certificates.</p>
+    </details>
+    <details>
+      <summary>Does this verify the signature or trust chain?</summary>
+      <p>It decodes metadata only — validity window, SANs, extensions and fingerprints. It does not validate signatures, hostname matching or CA trust. Use <span class="mono">openssl verify -CAfile chain.pem cert.pem</span> for chain validation.</p>
+    </details>
+  </section>
+</main>
+<footer id="site-footer"></footer>
+
+<script>
+(function () {
+  "use strict";
+  var SAMPLE = "-----BEGIN CERTIFICATE-----\n" +
+"MIIEfTCCA2WgAwIBAgIUCGqoMXAqo3XGe1e3FAiJ2YzhcRowDQYJKoZIhvcNAQEL\n" +
+"BQAwgY4xCzAJBgNVBAYTAlVTMRMwEQYDVQQIDApDYWxpZm9ybmlhMRYwFAYDVQQH\n" +
+"DA1TYW4gRnJhbmNpc2NvMRcwFQYDVQQKDA5EZXZLaXQgRm91bmRyeTEaMBgGA1UE\n" +
+"CwwRUGxhdGZvcm0gU2VjdXJpdHkxHTAbBgNVBAMMFGFwaS5kZW1vLWZvdW5kcnku\n" +
+"ZGV2MB4XDTI2MTEyOTE2MDExNVoXDTI4MTEyODE2MDExNVowgY4xCzAJBgNVBAYT\n" +
+"AlVTMRMwEQYDVQQIDApDYWxpZm9ybmlhMRYwFAYDVQQHDA1TYW4gRnJhbmNpc2Nv\n" +
+"MRcwFQYDVQQKDA5EZXZLaXQgRm91bmRyeTEaMBgGA1UECwwRUGxhdGZvcm0gU2Vj\n" +
+"dXJpdHkxHTAbBgNVBAMMFGFwaS5kZW1vLWZvdW5kcnkuZGV2MIIBIjANBgkqhkiG\n" +
+"9w0BAQEFAAOCAQ8AMIIBCgKCAQEAsobuk68Rq7mDlT6CsBQM3b/HM+w9+4m8txsL\n" +
+"4/S8RiadH5cyl4C4OBvEL6TRxGqOPpXVuNOSGetiVT49hGDKfUF4lAjm92jwcPFq\n" +
+"uIZHOLX2WQHxpIuYdvU3jK/SS4+aWX+etUj4fs1NWSCpobiHdQeat/NmKhqp3BmC\n" +
+"8niaOdZKm4pTRPIYxGtSAiUxoGmVSi7ikDTo6ofEe4TDiG4E2JS+AFYTMLLb3uzY\n" +
+"wfZ0gRxxcIoBFQ7ImnNYpbCsnNuQVr0jKrFIbS+1MvfMLxV3Nu87py4T2yiag3WF\n" +
+"T4i8vVZrow/f1H+kd8kfYXabnMLJfqAUv7/FpmVuTkWdDtHXkQIDAQABo4HQMIHN\n" +
+"MB0GA1UdDgQWBBRul9wEYysL2yw4zhLeRUPFIvE9NDAfBgNVHSMEGDAWgBRul9wE\n" +
+"YysL2yw4zhLeRUPFIvE9NDAPBgNVHRMBAf8EBTADAQH/MEsGA1UdEQREMEKCFGFw\n" +
+"aS5kZW1vLWZvdW5kcnkuZGV2ghIqLmRlbW8tZm91bmRyeS5kZXaCEGRlbW8tZm91\n" +
+"bmRyeS5kZXaHBMsAcSowDgYDVR0PAQH/BAQDAgWgMB0GA1UdJQQWMBQGCCsGAQUF\n" +
+"BwMBBggrBgEFBQcDAjANBgkqhkiG9w0BAQsFAAOCAQEAksc8Byz07PrMUaSa9Uqp\n" +
+"aBnIVuULtkiY2jJdUSeBtEznw3gm1xVKlicW9MNGh7/ja8d/4Shi95AIH5q3KNrm\n" +
+"GBvu7yiaKF3VBxKyJlyBluwlKWtebQVtfgtrsfROdyODZw/v+vBsq2xLORITmUNb\n" +
+"6UwpsqhoWXyj9pJ4Z7Z2flvZ2HKrC0cx9hl0hrTD4BzVTGI1UmUDJAMmHicJ/8oH\n" +
+"V0rrfKv3BAKZaYvQ2+8OmgfCleuH9UnhukACZwlK9xVqKS+kgkuDHH+mohuCpY+N\n" +
+"320UaEZTS8l6CVZCGjpobpc+BmQLiqRRIKCvhqtbZBmKk72bkuZZKjUUbe708jyC\n" +
+"Kg==\n-----END CERTIFICATE-----";
+
+  var $ = function (id) { return document.getElementById(id); };
+  var input = $("pem"), out = $("result"), statusLine = $("status-line");
+
+  /* ---------- DER / ASN.1 primitives ---------- */
+  function tlv(b, o) {
+    if (o + 2 > b.length) throw new Error("Unexpected end of DER data");
+    var p = o + 1, tag = b[o], len = b[p++];
+    if ((tag & 0x1f) === 0x1f) throw new Error("High-tag-number form unsupported");
+    if (len & 0x80) {
+      var n = len & 0x7f;
+      if (!n || n > 4) throw new Error("Unsupported DER length");
+      len = 0;
+      for (var i = 0; i < n; i++) { if (p >= b.length) throw new Error("Unexpected end of DER data"); len = len * 256 + b[p++]; }
+    }
+    if (p + len > b.length) throw new Error("DER length exceeds buffer");
+    return { tag: tag, vs: p, ve: p + len, end: p + len };
+  }
+  function kids(b, n) {
+    var r = [];
+    for (var o = n.vs; o < n.ve;) { var c = tlv(b, o); r.push(c); o = c.end; }
+    return r;
+  }
+  function sub(b, n) { return b.subarray(n.vs, n.ve); }
+  function hex(u, sep) {
+    var s = [], i;
+    for (i = 0; i < u.length; i++) s.push((u[i] < 16 ? "0" : "") + u[i].toString(16).toUpperCase());
+    return s.join(sep || "");
+  }
+  function oidStr(u) {
+    if (!u.length) return "";
+    var first = u[0] < 40 ? 0 : u[0] < 80 ? 1 : 2, parts = [first, u[0] - first * 40], v = 0;
+    for (var i = 1; i < u.length; i++) {
+      v = v * 128 + (u[i] & 0x7f);
+      if (!(u[i] & 0x80)) { parts.push(v); v = 0; }
+    }
+    return parts.join(".");
+  }
+  function txt(b, n) {
+    var u = sub(b, n);
+    try {
+      if (n.tag === 0x1e) return new TextDecoder("utf-16be").decode(u);
+      if (n.tag === 0x1c) return new TextDecoder("utf-32be").decode(u);
+      if (n.tag === 0x0c || n.tag === 0x13 || n.tag === 0x16 || n.tag === 0x1a) return new TextDecoder("utf-8").decode(u);
+    } catch (e) {}
+    var s = "", i;
+    for (i = 0; i < u.length; i++) s += String.fromCharCode(u[i]);
+    return s;
+  }
+  function intVal(u) { var n = 0; for (var i = 0; i < u.length; i++) n = n * 256 + u[i]; return n; }
+  function timeVal(b, n) {
+    var s = txt(b, n), w = n.tag === 0x18 ? 4 : 2, y = parseInt(s.slice(0, w), 10);
+    if (w === 2) y += y >= 50 ? 1900 : 2000;
+    var mo = parseInt(s.slice(w, w + 2), 10), da = parseInt(s.slice(w + 2, w + 4), 10),
+      hh = parseInt(s.slice(w + 4, w + 6), 10) || 0, mi = parseInt(s.slice(w + 6, w + 8), 10) || 0,
+      ss = parseInt(s.slice(w + 8, w + 10), 10) || 0, off = 0, z = /([+-])(\d{2})(\d{2})$/.exec(s);
+    if (z) off = (z[1] === "-" ? -1 : 1) * (+z[2] * 60 + +z[3]) * 60000;
+    var t = Date.UTC(y, mo - 1, da, hh, mi, ss) - off;
+    return isNaN(t) || isNaN(mo) || isNaN(da) ? new Date(NaN) : new Date(t);
+  }
+
+  /* ---------- OID tables ---------- */
+  var ATTR = { "2.5.4.3": "CN", "2.5.4.4": "SN", "2.5.4.5": "serialNumber", "2.5.4.6": "C", "2.5.4.7": "L", "2.5.4.8": "ST", "2.5.4.9": "street", "2.5.4.10": "O", "2.5.4.11": "OU", "2.5.4.12": "title", "2.5.4.17": "postalCode", "2.5.4.42": "GN", "1.2.840.113549.1.9.1": "emailAddress", "0.9.2342.19200300.100.1.25": "DC", "0.9.2342.19200300.100.1.1": "UID", "1.3.6.1.4.1.311.60.2.1.3": "jurisdictionC" };
+  var SIG = { "1.2.840.113549.1.1.5": "sha1WithRSAEncryption", "1.2.840.113549.1.1.11": "sha256WithRSAEncryption", "1.2.840.113549.1.1.12": "sha384WithRSAEncryption", "1.2.840.113549.1.1.13": "sha512WithRSAEncryption", "1.2.840.113549.1.1.10": "RSASSA-PSS", "1.2.840.10045.4.3.2": "ecdsa-with-SHA256", "1.2.840.10045.4.3.3": "ecdsa-with-SHA384", "1.2.840.10045.4.3.4": "ecdsa-with-SHA512", "1.2.840.10045.4.1": "ecdsa-with-SHA1", "1.3.101.112": "Ed25519", "1.3.101.113": "Ed448" };
+  var KEYA = { "1.2.840.113549.1.1.1": "RSA", "1.2.840.113549.1.1.10": "RSA-PSS", "1.2.840.10045.2.1": "EC", "1.2.840.10040.4.1": "DSA", "1.3.101.112": "Ed25519", "1.3.101.113": "Ed448" };
+  var CURVES = { "1.2.840.10045.3.1.7": "P-256", "1.3.132.0.34": "P-384", "1.3.132.0.35": "P-521", "1.3.132.0.33": "P-224", "1.3.132.0.10": "secp256k1" };
+  var EKU = { "1.3.6.1.5.5.7.3.1": "serverAuth", "1.3.6.1.5.5.7.3.2": "clientAuth", "1.3.6.1.5.5.7.3.3": "codeSigning", "1.3.6.1.5.5.7.3.4": "emailProtection", "1.3.6.1.5.5.7.3.8": "timeStamping", "1.3.6.1.5.5.7.3.9": "OCSPSigning", "2.5.29.37.0": "anyEKU" };
+  var KU = ["Digital Signature", "Non-Repudiation", "Key Encipherment", "Data Encipherment", "Key Agreement", "Key Cert Sign", "CRL Sign", "Encipher Only", "Decipher Only"];
+
+  /* ---------- structure parsers ---------- */
+  function parseName(b, n) {
+    var r = [], rdns = kids(b, n);
+    for (var i = 0; i < rdns.length; i++) {
+      var atvs = kids(b, rdns[i]);
+      for (var j = 0; j < atvs.length; j++) {
+        var p = kids(b, atvs[j]);
+        if (p.length > 1) r.push({ oid: oidStr(sub(b, p[0])), val: txt(b, p[1]) });
+      }
+    }
+    return r;
+  }
+  function nameStr(a) {
+    return a.map(function (x) { return (ATTR[x.oid] || x.oid) + "=" + x.val; }).join(", ");
+  }
+  function ipStr(u) {
+    if (u.length === 4) return Array.prototype.join.call(u, ".");
+    if (u.length === 16) {
+      var g = [];
+      for (var i = 0; i < 16; i += 2) g.push(((u[i] << 8) | u[i + 1]).toString(16));
+      return g.join(":");
+    }
+    return hex(u, ":");
+  }
+  function parseSAN(v) {
+    var r = [], gns = kids(v, tlv(v, 0));
+    for (var i = 0; i < gns.length; i++) {
+      var g = gns[i], t = g.tag & 0x1f;
+      if (t === 2) r.push({ type: "DNS", value: txt(v, g) });
+      else if (t === 1) r.push({ type: "Email", value: txt(v, g) });
+      else if (t === 6) r.push({ type: "URI", value: txt(v, g) });
+      else if (t === 7) r.push({ type: "IP", value: ipStr(sub(v, g)) });
+      else if (t === 4) { var dn = kids(v, g); if (dn.length) r.push({ type: "DirName", value: nameStr(parseName(v, dn[0])) }); }
+      else r.push({ type: "tag" + t, value: hex(sub(v, g), ":") });
+    }
+    return r;
+  }
+  function parseKU(v) {
+    var u = sub(v, tlv(v, 0));
+    if (!u.length) return [];
+    var unused = u[0], bits = [], i, j, r = [];
+    for (i = 1; i < u.length; i++) for (j = 7; j >= 0; j--) bits.push((u[i] >> j) & 1);
+    var total = bits.length - unused;
+    for (i = 0; i < total && i < KU.length; i++) if (bits[i]) r.push(KU[i]);
+    return r;
+  }
+  function parseBC(v) {
+    var f = kids(v, tlv(v, 0)), ca = false, path = null, i = 0;
+    if (f[0] && f[0].tag === 0x01) { ca = sub(v, f[0])[0] !== 0; i = 1; }
+    if (f[i] && f[i].tag === 0x02) path = intVal(sub(v, f[i]));
+    return { ca: ca, path: path };
+  }
+  function parseEKU(v) {
+    return kids(v, tlv(v, 0)).map(function (n) { var o = oidStr(sub(v, n)); return EKU[o] || o; });
+  }
+  function parseAIA(v) {
+    var r = [], ads = kids(v, tlv(v, 0));
+    for (var i = 0; i < ads.length; i++) {
+      var p = kids(v, ads[i]);
+      if (p.length > 1 && (p[1].tag & 0x1f) === 6) r.push(txt(v, p[1]));
+    }
+    return r;
+  }
+  function parseKey(b, spki) {
+    var f = kids(b, spki), alg = kids(b, f[0]), o = oidStr(sub(b, alg[0]));
+    var keyDer = sub(b, f[1]).subarray(1), label = KEYA[o] || o, bits = 0;
+    if (o === "1.2.840.113549.1.1.1" || o === "1.2.840.113549.1.1.10") {
+      try {
+        var m = sub(keyDer, kids(keyDer, tlv(keyDer, 0))[0]), i = 0;
+        while (i < m.length - 1 && m[i] === 0) i++;
+        bits = (m.length - i) * 8 - (Math.clz32(m[i]) - 24);
+      } catch (e) {}
+      return { text: label + (bits ? " " + bits + "-bit" : "") };
+    }
+    if (o === "1.2.840.10045.2.1" && alg[1] && alg[1].tag === 0x06) {
+      var c = oidStr(sub(b, alg[1]));
+      return { text: "EC " + (CURVES[c] || c) };
+    }
+    return { text: label };
+  }
+  function parseCert(der) {
+    var root = tlv(der, 0);
+    if (root.tag !== 0x30) throw new Error("Not a DER SEQUENCE — is this a certificate?");
+    var top = kids(der, root);
+    if (top.length < 3) throw new Error("Malformed Certificate structure");
+    var tbs = top[0], f = kids(der, tbs), i = 0, version = 1;
+    if (f[0] && f[0].tag === 0xa0) { var vn = kids(der, f[0]); if (vn[0]) version = intVal(sub(der, vn[0])) + 1; i = 1; }
+    if (f.length < i + 6) throw new Error("Truncated TBSCertificate");
+    var c = {
+      version: version, serial: sub(der, f[i]),
+      sigAlg: SIG[oidStr(sub(der, kids(der, f[i + 1])[0]))] || oidStr(sub(der, kids(der, f[i + 1])[0])),
+      issuer: parseName(der, f[i + 2]), subject: parseName(der, f[i + 4]),
+      key: parseKey(der, f[i + 5]),
+      sigBytes: sub(der, top[2]).length - 1,
+      san: [], ku: [], eku: [], bc: null, ski: null, aki: null, aia: [], crit: []
+    };
+    var val = kids(der, f[i + 3]);
+    c.notBefore = timeVal(der, val[0]);
+    c.notAfter = timeVal(der, val[1]);
+    for (var k = i + 6; k < f.length; k++) {
+      if (f[k].tag !== 0xa3) continue;
+      var exts = kids(der, kids(der, f[k])[0]);
+      for (var e = 0; e < exts.length; e++) {
+        var ef = kids(der, exts[e]), id = oidStr(sub(der, ef[0])), x = 1, crit = false;
+        if (ef[x] && ef[x].tag === 0x01) { crit = sub(der, ef[x])[0] !== 0; x++; }
+        var v = sub(der, ef[x]);
+        if (crit) c.crit.push(id);
+        try {
+          if (id === "2.5.29.17") c.san = parseSAN(v);
+          else if (id === "2.5.29.15") c.ku = parseKU(v);
+          else if (id === "2.5.29.19") c.bc = parseBC(v);
+          else if (id === "2.5.29.37") c.eku = parseEKU(v);
+          else if (id === "2.5.29.14") c.ski = sub(v, tlv(v, 0));
+          else if (id === "2.5.29.35") {
+            var akf = kids(v, tlv(v, 0));
+            for (var a = 0; a < akf.length; a++) if ((akf[a].tag & 0x1f) === 0) c.aki = sub(v, akf[a]);
+          } else if (id === "1.3.6.1.5.5.7.1.1") c.aia = parseAIA(v);
+        } catch (err) { /* ignore unparsable extension */ }
+      }
+    }
+    return c;
+  }
+
+  /* ---------- formatting helpers ---------- */
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (ch) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch];
+    });
+  }
+  function iso(d) { return isNaN(d.getTime()) ? "invalid" : d.toISOString().replace(".000Z", "Z"); }
+  function local(d) { return isNaN(d.getTime()) ? "invalid" : d.toLocaleString(); }
+  function fmtDate(d) { return local(d) + "  ·  " + iso(d); }
+  function row(k, v) {
+    return '<div class="kv"><span class="stat-label">' + esc(k) + '</span><span class="mono kvv">' + esc(v) + "</span></div>";
+  }
+  function stat(k, v, style) {
+    return '<div class="stat"><div class="stat-label">' + esc(k) + '</div><div class="stat-value" style="font-size:19px;' + (style || "") + '">' + esc(v) + "</div></div>";
+  }
+  function statusOf(c) {
+    var now = Date.now(), nb = c.notBefore.getTime(), na = c.notAfter.getTime();
+    if (isNaN(nb) || isNaN(na)) return { label: "Unknown validity", color: "var(--err)", days: null };
+    var days = Math.floor((na - now) / 86400000);
+    if (now < nb) return { label: "Not yet valid", color: "var(--err)", days: days };
+    if (now > na) return { label: "Expired " + Math.abs(days) + " days ago", color: "var(--err)", days: days };
+    if (days <= 30) return { label: "Expiring in " + days + " days", color: "var(--warn)", days: days };
+    return { label: "Valid", color: "var(--ok)", days: days };
+  }
+
+  /* ---------- fingerprints ---------- */
+  async function fingerprints(der) {
+    var r = {};
+    try {
+      var buf = der.buffer.slice(der.byteOffset, der.byteOffset + der.byteLength);
+      r.sha256 = new Uint8Array(await crypto.subtle.digest("SHA-256", buf));
+      r.sha1 = new Uint8Array(await crypto.subtle.digest("SHA-1", buf));
+    } catch (e) { r.err = "Web Crypto unavailable in this context"; }
+    return r;
+  }
+  function pemToDer(text) {
+    var b64 = text.replace(/-----BEGIN [^-]+-----/g, "").replace(/-----END [^-]+-----/g, "").replace(/[^A-Za-z0-9+/=]/g, "");
+    if (!b64) throw new Error("No base64 payload found");
+    var bin = atob(b64), u = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+    if (!u.length) throw new Error("Decoded certificate is empty");
+    if (u[0] !== 0x30) throw new Error("This is not a DER certificate (expected a SEQUENCE header)");
+    return u;
+  }
+
+  /* ---------- rendering ---------- */
+  var lastReport = "";
+
+  function card(c, fp, idx, total) {
+    var st = statusOf(c), cn = "";
+    for (var i = 0; i < c.subject.length; i++) if (c.subject[i].oid === "2.5.4.3") { cn = c.subject[i].val; break; }
+    var h = '<div class="card cert-card">';
+    if (total > 1) h += '<div class="stat-label">Certificate ' + (idx + 1) + " of " + total + "</div>";
+    h += '<div class="chead"><div class="mono ctitle">' + esc(cn || nameStr(c.subject) || "(empty subject)") +
+      '</div><span class="badge" style="color:' + st.color + '">' + esc(st.label) + "</span></div>";
+    h += '<div class="stat-grid">' +
+      stat("Days until expiry", st.days === null ? "—" : st.days < 0 ? "Expired" : st.days, "color:" + st.color) +
+      stat("Public key", c.key.text) +
+      stat("Signature", c.sigAlg, "font-size:13px;line-height:1.4") +
+      stat("Signature size", c.sigBytes + " bytes", "font-size:17px") + "</div>";
+    h += '<div style="margin-top:14px">' +
+      row("Subject", nameStr(c.subject) || "(empty)") +
+      row("Issuer", nameStr(c.issuer) || "(empty)") +
+      row("Not before", fmtDate(c.notBefore)) +
+      row("Not after", fmtDate(c.notAfter)) +
+      row("Serial", hex(c.serial, ":")) +
+      row("Version", "v" + c.version) +
+      row("Signature algorithm", c.sigAlg);
+    if (c.bc) h += row("Basic constraints", c.bc.ca ? "CA:TRUE" + (c.bc.path != null ? ", pathlen:" + c.bc.path : "") : "CA:FALSE");
+    if (c.ku.length) h += row("Key usage", c.ku.join(", "));
+    if (c.eku.length) h += row("Extended key usage", c.eku.join(", "));
+    if (c.ski) h += row("Subject key ID", hex(c.ski, ":"));
+    if (c.aki) h += row("Authority key ID", hex(c.aki, ":"));
+    if (c.aia.length) h += row("AIA / OCSP", c.aia.join("  "));
+    if (fp.sha256) h += row("SHA-256 fingerprint", hex(fp.sha256, ":")) + row("SHA-1 fingerprint", hex(fp.sha1, ":"));
+    else if (fp.err) h += row("Fingerprints", fp.err);
+    h += "</div>";
+    h += '<div class="label" style="margin-top:16px">Subject Alternative Names (' + c.san.length + ")</div>";
+    h += c.san.length
+      ? '<div class="chip-row" style="margin-top:8px">' + c.san.map(function (s) {
+          return '<span class="chip" style="cursor:default">' + esc(s.type) + ": " + esc(s.value) + "</span>";
+        }).join("") + "</div>"
+      : '<div class="stat-label" style="margin-top:6px">No subjectAltName extension found — hostname matching will fall back to the subject CN.</div>';
+    return h + "</div>";
+  }
+
+  function report(list) {
+    var L = [];
+    list.forEach(function (it, i) {
+      if (!it.ok) { L.push("Certificate #" + (i + 1) + " — PARSE ERROR: " + it.err); return; }
+      var c = it.info, st = statusOf(c);
+      L.push("X.509 Certificate #" + (i + 1));
+      L.push("Status: " + st.label + (st.days === null ? "" : " (" + st.days + " days to expiry)"));
+      L.push("Subject: " + (nameStr(c.subject) || "(empty)"));
+      L.push("Issuer: " + (nameStr(c.issuer) || "(empty)"));
+      L.push("Serial: " + hex(c.serial, ":"));
+      L.push("Version: v" + c.version);
+      L.push("Not before: " + iso(c.notBefore));
+      L.push("Not after: " + iso(c.notAfter));
+      L.push("Public key: " + c.key.text);
+      L.push("Signature: " + c.sigAlg + " (" + c.sigBytes + " bytes)");
+      if (c.san.length) L.push("SANs: " + c.san.map(function (s) { return s.type + ":" + s.value; }).join(", "));
+      if (c.bc) L.push("Basic constraints: " + (c.bc.ca ? "CA:TRUE" : "CA:FALSE"));
+      if (c.ku.length) L.push("Key usage: " + c.ku.join(", "));
+      if (c.eku.length) L.push("Extended key usage: " + c.eku.join(", "));
+      if (c.ski) L.push("Subject key ID: " + hex(c.ski, ":"));
+      if (c.aki) L.push("Authority key ID: " + hex(c.aki, ":"));
+      if (c.aia.length) L.push("AIA: " + c.aia.join(" "));
+      if (it.fp.sha256) L.push("SHA-256: " + hex(it.fp.sha256, ":"), "SHA-1: " + hex(it.fp.sha1, ":"));
+      L.push("");
+    });
+    return L.join("\n").trim();
+  }
+
+  var seq = 0;
+  async function render() {
+    var mine = ++seq;
+    var raw = input.value || "";
+    var blocks = raw.match(/-----BEGIN CERTIFICATE-----[\s\S]*?-----END CERTIFICATE-----/g);
+    if (!blocks || !blocks.length) blocks = raw.trim() ? [raw] : [];
+    if (!blocks.length) {
+      out.innerHTML = "";
+      statusLine.innerHTML = '<span class="status-err">Paste a PEM certificate to begin.</span>';
+      lastReport = "";
+      return;
+    }
+    var results = [], bytes = 0;
+    for (var i = 0; i < blocks.length; i++) {
+      try {
+        var der = pemToDer(blocks[i]);
+        bytes += der.length;
+        results.push({ ok: true, info: parseCert(der), fp: await fingerprints(der) });
+      } catch (e) {
+        results.push({ ok: false, err: e.message || String(e) });
+      }
+    }
+    if (mine !== seq) return;
+    lastReport = report(results);
+    var okCount = results.filter(function (r) { return r.ok; }).length;
+    statusLine.innerHTML = okCount
+      ? '<span class="status-ok">Parsed ' + okCount + " certificate" + (okCount > 1 ? "s" : "") + " · " + bytes.toLocaleString() + " DER bytes · nothing left your browser</span>"
+      : '<span class="status-err">Could not parse the input — ' + esc(results[0].err) + "</span>";
+    out.innerHTML = results.map(function (r, idx) {
+      return r.ok ? card(r.info, r.fp, idx, results.length)
+        : '<div class="card cert-card"><span class="status-err">Certificate ' + (idx + 1) + ": " + esc(r.err) + "</span></div>";
+    }).join("");
+  }
+
+  /* ---------- wiring ---------- */
+  var timer;
+  input.addEventListener("input", function () { clearTimeout(timer); timer = setTimeout(render, 180); });
+  $("sample-btn").addEventListener("click", function () { input.value = SAMPLE; render(); });
+  $("clear-btn").addEventListener("click", function () { input.value = ""; render(); input.focus(); });
+  $("copy-btn").addEventListener("click", function (ev) {
+    if (!lastReport) return;
+    if (window.DFCopy) window.DFCopy(lastReport, ev.currentTarget);
+    else if (navigator.clipboard) navigator.clipboard.writeText(lastReport);
+  });
+
+  input.value = SAMPLE;
+  render();
+})();
+</script>
+</body>
+</html>

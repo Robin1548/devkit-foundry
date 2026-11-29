@@ -42,3 +42,4 @@
 - [Unix Epoch Timestamp ↔ ISO-8601 & Timezone Converter](https://tools.robinapi.top/tools/unix-timestamp-iso8601-tool.html) (Data): Convert seconds/milliseconds epoch timestamps between UTC, Beijing (UTC+8), and local timezones instantly.
 - [Server Log Pattern Extractor & JSONL Filter](https://tools.robinapi.top/tools/regex-log-extractor.html) (DevOps): Paste Nginx, systemd, or JSONL logs, extract matching fields with regex capture groups, and export CSV/JSON.
 - [SHA-256, SHA-512 & Subresource Integrity (SRI) Hash Generator](https://tools.robinapi.top/tools/bcrypt-sha256-hash-workbench.html) (Security): Compute SHA-256, SHA-384, SHA-512 hex digests and HTML script integrity attributes offline using Web Crypto.
+- [X.509 PEM Certificate Metadata & Expiry Inspector](https://tools.robinapi.top/tools/pem-x509-cert-decoder.html) (Security): Inspect PEM-encoded SSL/TLS certificates locally to check subject, issuer, SAN domains, and expiration dates.

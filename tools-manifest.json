@@ -249,6 +249,20 @@
         "api"
       ],
       "createdAt": "2026-11-29"
+    },
+    {
+      "slug": "yaml-json-toml-converter",
+      "title": "YAML ↔ JSON ↔ .env Bidirectional Converter",
+      "description": "Convert Kubernetes YAML, JSON configs, and dotenv files with syntax validation and zero server uploads.",
+      "category": "DevOps",
+      "tags": [
+        "yaml",
+        "json",
+        "devops",
+        "config",
+        "dev"
+      ],
+      "createdAt": "2026-11-29"
     }
   ]
 }

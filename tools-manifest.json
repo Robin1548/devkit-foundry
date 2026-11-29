@@ -426,6 +426,20 @@
         "security"
       ],
       "createdAt": "2026-11-29"
+    },
+    {
+      "slug": "ip-cidr-subnet-calculator",
+      "title": "IPv4 CIDR Subnet Mask, Range & Host Count Calculator",
+      "description": "Calculate network address, broadcast address, usable IP range, and wildcard masks from any CIDR block like 10.99.0.0/24.",
+      "category": "DevOps",
+      "tags": [
+        "network",
+        "cidr",
+        "devops",
+        "infra",
+        "security"
+      ],
+      "createdAt": "2026-11-29"
     }
   ]
 }

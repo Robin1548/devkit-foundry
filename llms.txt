@@ -35,3 +35,4 @@
 - [CORS Policy & Preflight Headers Generator](https://tools.robinapi.top/tools/cors-preflight-debugger.html) (API): Diagnose browser CORS errors and generate exact Access-Control-Allow-Origin/Methods/Headers configs for your backend.
 - [CSV / TSV ↔ GitHub Markdown Table & JSON Converter](https://tools.robinapi.top/tools/markdown-table-csv-converter.html) (Data): Paste spreadsheet rows or CSV text to generate aligned GitHub-Flavored Markdown tables or clean JSON arrays.
 - [HTTP Basic Auth & API Key Header Encoder/Decoder](https://tools.robinapi.top/tools/http-basic-bearer-header-tool.html) (API): Generate and inspect Base64 Basic Authorization headers and curl/fetch snippets offline with zero network calls.
+- [IPv4 CIDR Subnet Mask, Range & Host Count Calculator](https://tools.robinapi.top/tools/ip-cidr-subnet-calculator.html) (DevOps): Calculate network address, broadcast address, usable IP range, and wildcard masks from any CIDR block like 10.99.0.0/24.

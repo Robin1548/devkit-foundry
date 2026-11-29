@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Content-Security-Policy (CSP) &amp; Security Headers Generator — DevKit Foundry</title>
+  <meta name="description" content="Build strict CSP, HSTS, X-Frame-Options, and Permissions-Policy HTTP response headers ready for Nginx, Caddy, or Cloudflare." />
+  <link rel="stylesheet" href="../assets/style.css" />
+  <script defer src="../assets/shared.js"></script>
+  <link rel="canonical" href="https://tools.robinapi.top/tools/csp-security-header-builder.html" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="DevKit Foundry" />
+  <meta property="og:title" content="Content-Security-Policy (CSP) &amp; Security Headers Generator — DevKit Foundry" />
+  <meta property="og:description" content="Compose a strict Content-Security-Policy plus HSTS, X-Frame-Options and Permissions-Policy, then copy ready-to-paste Nginx, Caddy or Cloudflare config." />
+  <meta property="og:url" content="https://tools.robinapi.top/tools/csp-security-header-builder.html" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="CSP &amp; Security Headers Generator — DevKit Foundry" />
+  <meta name="twitter:description" content="Interactive CSP builder with HSTS, X-Frame-Options and Permissions-Policy output for Nginx, Caddy and Cloudflare." />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "Content-Security-Policy (CSP) & Security Headers Generator",
+    "url": "https://tools.robinapi.top/tools/csp-security-header-builder.html",
+    "applicationCategory": "DeveloperApplication",
+    "operatingSystem": "Any",
+    "description": "Build strict CSP, HSTS, X-Frame-Options, and Permissions-Policy HTTP response headers ready for Nginx, Caddy, or Cloudflare.",
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+  }
+  </script>
+</head>
+<body>
+  <header id="site-header" class="topbar"></header>
+  <main class="container">
+    <section class="hero">
+      <span class="badge">Security</span>
+      <h1>Content-Security-Policy &amp; Security Headers Generator</h1>
+      <p>Compose a production-ready CSP with HSTS, X-Frame-Options, Referrer-Policy and Permissions-Policy, then copy the exact config for Nginx, Caddy or Cloudflare. Everything runs locally in your browser.</p>
+    </section>
+
+    <section class="panel">
+      <div class="chip-row" id="presets" style="margin-bottom:14px"></div>
+      <div class="split" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:22px;align-items:start">
+        <div>
+          <label class="label">Content-Security-Policy directives</label>
+          <div id="directives"></div>
+          <div style="display:flex;gap:16px;flex-wrap:wrap;margin-top:10px;font-size:13px">
+            <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="nonce-on" /> Add nonce to script-src</label>
+            <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="strict-dynamic" /> 'strict-dynamic'</label>
+            <button class="btn" id="regen" type="button" style="padding:4px 10px;font-size:12px">New nonce</button>
+          </div>
+          <div style="margin-top:12px">
+            <label class="label" for="report-uri">report-uri (optional)</label>
+            <input id="report-uri" class="input mono" style="font-size:13px" placeholder="https://example.com/csp-report" />
+          </div>
+        </div>
+
+        <div>
+          <label class="label">Response headers</label>
+          <label style="display:flex;gap:8px;align-items:center;margin-bottom:8px;font-size:13px"><input type="checkbox" id="hsts-on" checked /> Strict-Transport-Security</label>
+          <div style="display:flex;gap:8px;align-items:center;margin:0 0 8px 24px;flex-wrap:wrap;font-size:13px">
+            <span class="mono" style="font-size:12px">max-age</span>
+            <input id="hsts-age" class="input mono" type="number" min="0" step="86400" value="31536000" style="width:130px;font-size:13px" />
+            <label style="display:flex;gap:5px;align-items:center"><input type="checkbox" id="hsts-sub" checked /> includeSubDomains</label>
+            <label style="display:flex;gap:5px;align-items:center"><input type="checkbox" id="hsts-pre" /> preload</label>
+          </div>
+
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px">
+            <div>
+              <label class="label" for="xfo">X-Frame-Options</label>
+              <select id="xfo" class="input" style="font-size:13px">
+                <option value="DENY" selected>DENY</option>
+                <option value="SAMEORIGIN">SAMEORIGIN</option>
+                <option value="off">(omit)</option>
+              </select>
+            </div>
+            <div>
+              <label class="label" for="referrer">Referrer-Policy</label>
+              <select id="referrer" class="input" style="font-size:13px">
+                <option value="no-referrer" selected>no-referrer</option>
+                <option value="strict-origin-when-cross-origin">strict-origin-when-cross-origin</option>
+                <option value="same-origin">same-origin</option>
+                <option value="off">(omit)</option>
+              </select>
+            </div>
+          </div>
+
+          <label style="display:flex;gap:8px;align-items:center;margin:14px 0 10px;font-size:13px"><input type="checkbox" id="nosniff" checked /> X-Content-Type-Options: nosniff</label>
+
+          <label class="label">Permissions-Policy (blocked)</label>
+          <div id="perms" class="chip-row" style="font-size:13px"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px">
+        <label class="label" style="margin:0">Generated configuration</label>
+        <div class="chip-row" id="formats"></div>
+      </div>
+      <pre id="output" class="mono" style="white-space:pre-wrap;word-break:break-word;margin:0;padding:14px;border-radius:10px;background:rgba(127,127,127,.12);font-size:13px;line-height:1.55"></pre>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">
+        <button id="copy-btn" class="btn btn-primary" type="button">Copy headers</button>
+        <button id="download" class="btn" type="button">Download config</button>
+      </div>
+      <div id="stats" class="stat-grid" style="margin-top:16px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))"></div>
+      <div id="audit" style="margin-top:14px;font-size:13px"></div>
+    </section>
+
+    <section id="affiliate-slot" class="affiliate-slot" data-tags="security,csp,http,web,seo"></section>
+
+    <section class="faq">
+      <details open>
+        <summary>Why is 'unsafe-inline' flagged in script-src?</summary>
+        <p>Any inline script allowed by <code>'unsafe-inline'</code> can be injected by an attacker who finds an HTML injection point, so the policy stops blocking XSS. Prefer a per-request nonce (enable the nonce option) or a hash-based policy and keep <code>'strict-dynamic'</code> enabled.</p>
+      </details>
+      <details>
+        <summary>Do I need both CSP frame-ancestors and X-Frame-Options?</summary>
+        <p>CSP <code>frame-ancestors</code> supersedes X-Frame-Options in modern browsers, but X-Frame-Options is still honoured by older engines. Sending both (as this generator does by default) is the safe combination; if you embed your site in an iframe, set <code>frame-ancestors 'self'</code> and X-Frame-Options to SAMEORIGIN.</p>
+      </details>
+    </section>
+  </main>
+  <footer id="site-footer"></footer>
+
+  <script>
+    const $ = s => document.querySelector(s);
+    const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+    const DIRECTIVES = [
+      ["default-src", "'self'", true],
+      ["script-src", "'self'", true],
+      ["style-src", "'self'", true],
+      ["img-src", "'self' data:", true],
+      ["font-src", "'self'", true],
+      ["connect-src", "'self'", true],
+      ["object-src", "'none'", true],
+      ["base-uri", "'self'", true],
+      ["frame-ancestors", "'none'", true],
+      ["form-action", "'self'", true],
+      ["frame-src", "'self'", false],
+      ["worker-src", "'self'", false],
+      ["manifest-src", "'self'", false],
+      ["media-src", "'self'", false],
+      ["upgrade-insecure-requests", "", true]
+    ];
+
+    const PRESETS = [
+      { label: "Strict static site", map: { "default-src": "'self'", "script-src": "'self'", "style-src": "'self'", "img-src": "'self' data:", "font-src": "'self'", "connect-src": "'self'", "object-src": "'none'", "base-uri": "'none'", "frame-ancestors": "'none'", "form-action": "'self'", "upgrade-insecure-requests": "" } },
+      { label: "CDN + web fonts", map: { "default-src": "'self'", "script-src": "'self' https://cdn.jsdelivr.net", "style-src": "'self' https://fonts.googleapis.com", "img-src": "'self' data: https:", "font-src": "'self' data: https://fonts.gstatic.com", "connect-src": "'self'", "object-src": "'none'", "base-uri": "'self'", "frame-ancestors": "'none'", "form-action": "'self'", "upgrade-insecure-requests": "" } },
+      { label: "SaaS + Stripe", map: { "default-src": "'self'", "script-src": "'self' https://js.stripe.com https://www.googletagmanager.com", "style-src": "'self' 'unsafe-inline'", "img-src": "'self' data: https:", "font-src": "'self' data:", "connect-src": "'self' https://api.stripe.com https://www.google-analytics.com", "frame-src": "https://js.stripe.com https://hooks.stripe.com", "object-src": "'none'", "base-uri": "'self'", "frame-ancestors": "'none'", "form-action": "'self'", "upgrade-insecure-requests": "" } },
+      { label: "Locked-down API", map: { "default-src": "'none'", "script-src": "'none'", "style-src": "'none'", "img-src": "'self' data:", "connect-src": "'self'", "object-src": "'none'", "base-uri": "'none'", "frame-ancestors": "'none'", "form-action": "'none'", "upgrade-insecure-requests": "" } }
+    ];
+
+    const PERMS = ["camera", "microphone", "geolocation", "payment", "usb", "interest-cohort", "display-capture"];
+    const FORMATS = [["nginx", "Nginx"], ["caddy", "Caddy"], ["cloudflare", "Cloudflare"]];
+
+    const dWrap = $("#directives");
+    const permsWrap = $("#perms");
+    const presetsEl = $("#presets");
+    const formatsEl = $("#formats");
+    const outEl = $("#output");
+    const auditEl = $("#audit");
+    const statsEl = $("#stats");
+
+    let FORMAT = "nginx";
+    let NONCE = "";
+
+    function newNonce() {
+      const a = new Uint8Array(16);
+      (window.crypto || window.msCrypto).getRandomValues(a);
+      NONCE = btoa(String.fromCharCode.apply(null, a)).replace(/[^a-zA-Z0-9]/g, "");
+    }
+
+    function renderRows() {
+      dWrap.innerHTML = DIRECTIVES.map(([name, val, on]) => `
+        <div class="dir-row" data-name="${name}" style="display:flex;gap:8px;align-items:center;margin-bottom:8px">
+          <input type="checkbox" class="dir-on" ${on ? "checked" : ""} aria-label="Enable ${name}" />
+          <code class="mono" style="min-width:158px;font-size:12.5px">${name}</code>
+          <input class="input mono dir-val" value="${esc(val)}" placeholder="(flag only)" style="flex:1;min-width:0;font-size:13px" aria-label="${name} sources" />
+        </div>`).join("");
+    }
+
+    permsWrap.innerHTML = PERMS.map((p, i) =>
+      `<label class="chip" style="display:inline-flex;gap:6px;align-items:center;cursor:pointer;font-size:12.5px">
+        <input type="checkbox" class="perm-on" data-f="${p}" ${i < 4 ? "checked" : ""} /> ${p}
+      </label>`).join("");
+
+    presetsEl.innerHTML = PRESETS.map((p, i) => `<button class="chip${i === 0 ? " active" : ""}" type="button" data-p="${i}">${p.label}</button>`).join("");
+    formatsEl.innerHTML = FORMATS.map(([v, l]) => `<button class="chip${v === FORMAT ? " active" : ""}" type="button" data-f="${v}">${l}</button>`).join("");
+
+    function readDirectives() {
+      return [...dWrap.querySelectorAll(".dir-row")].map(row => ({
+        name: row.dataset.name,
+        on: row.querySelector(".dir-on").checked,
+        val: row.querySelector(".dir-val").value.trim()
+      }));
+    }
+
+    function applyPreset(idx) {
+      const map = PRESETS[idx].map;
+      DIRECTIVES.forEach(d => {
+        const has = Object.prototype.hasOwnProperty.call(map, d[0]);
+        d[1] = has ? map[d[0]] : "";
+        d[2] = has;
+      });
+      renderRows();
+      presetsEl.querySelectorAll("button").forEach(b => b.classList.toggle("active", +b.dataset.p === idx));
+      render();
+    }
+
+    function cspString() {
+      const nonceOn = $("#nonce-on").checked;
+      const strictDyn = $("#strict-dynamic").checked;
+      const report = $("#report-uri").value.trim();
+      const parts = [];
+      readDirectives().forEach(d => {
+        if (!d.on) return;
+        let v = d.val;
+        if (d.name === "script-src" && nonceOn) {
+          v = ("'nonce-" + NONCE + "'" + (strictDyn ? " 'strict-dynamic'" : "") + (v ? " " + v : "")).trim();
+        }
+        parts.push(v ? d.name + " " + v : d.name);
+      });
+      if (report) parts.push("report-uri " + report);
+      return parts.join("; ");
+    }
+
+    function headerList() {
+      const list = [];
+      const csp = cspString();
+      if (csp) list.push(["Content-Security-Policy", csp]);
+      if ($("#hsts-on").checked) {
+        const age = Math.max(0, parseInt($("#hsts-age").value, 10) || 0);
+        let v = "max-age=" + age;
+        if ($("#hsts-sub").checked) v += "; includeSubDomains";
+        if ($("#hsts-pre").checked) v += "; preload";
+        list.push(["Strict-Transport-Security", v]);
+      }
+      const xfo = $("#xfo").value;
+      if (xfo !== "off") list.push(["X-Frame-Options", xfo]);
+      if ($("#nosniff").checked) list.push(["X-Content-Type-Options", "nosniff"]);
+      const ref = $("#referrer").value;
+      if (ref !== "off") list.push(["Referrer-Policy", ref]);
+      const perms = [...document.querySelectorAll(".perm-on:checked")].map(c => c.dataset.f);
+      if (perms.length) list.push(["Permissions-Policy", perms.map(f => f + "=()").join(", ")]);
+      return list;
+    }
+
+    function formatOutput(list) {
+      if (!list.length) return "# Enable at least one directive or header.";
+      if (FORMAT === "nginx") {
+        return "# Nginx — add inside server { } or location { }\n" +
+          list.map(([k, v]) => `add_header ${k} "${v}" always;`).join("\n");
+      }
+      if (FORMAT === "caddy") {
+        return "# Caddy v2 — Caddyfile\nheader {\n" +
+          list.map(([k, v]) => `  ${k} "${v}"`).join("\n") + "\n}";
+      }
+      return "# Cloudflare Pages / Workers — file named _headers\n/*\n" +
+        list.map(([k, v]) => `  ${k}: ${v}`).join("\n") + "\n";
+    }
+
+    function audit() {
+      const issues = [];
+      const on = {};
+      readDirectives().forEach(d => { if (d.on) on[d.name] = d.val; });
+      const script = on["script-src"] !== undefined ? on["script-src"] : (on["default-src"] || "");
+      if (/'unsafe-inline'/.test(script) && !$("#nonce-on").checked) issues.push("'unsafe-inline' in script-src allows injected inline scripts — use a nonce or hash instead.");
+      if (/'unsafe-eval'/.test(script)) issues.push("'unsafe-eval' in script-src permits eval() and string-to-code execution.");
+      if (/(^|\s)\*(\s|$)/.test(script)) issues.push("Wildcard * in script-src trusts every origin on the internet.");
+      if (on["object-src"] === undefined) issues.push("Add object-src 'none' to disable legacy plugin vectors.");
+      if (on["base-uri"] === undefined) issues.push("Add base-uri 'self' or 'none' to prevent <base> tag hijacking.");
+      if (on["frame-ancestors"] === undefined && $("#xfo").value === "off") issues.push("Neither frame-ancestors nor X-Frame-Options is set — the page can be clickjacked.");
+      if (on["form-action"] === undefined) issues.push("Add form-action 'self' to restrict where forms may submit.");
+      if ($("#nonce-on").checked && on["script-src"] === undefined) issues.push("Nonce is enabled but script-src is off, so the nonce is never emitted.");
+      if (!$("#hsts-on").checked) issues.push("HSTS is disabled — enable Strict-Transport-Security for HTTPS-only browsers.");
+      else if ((parseInt($("#hsts-age").value, 10) || 0) < 15552000) issues.push("HSTS max-age below 180 days (15552000) is not eligible for the preload list.");
+      if ($("#xfo").value !== "off" && on["frame-ancestors"] !== undefined && /'none'/.test(on["frame-ancestors"]) && $("#xfo").value === "SAMEORIGIN") issues.push("frame-ancestors 'none' conflicts with X-Frame-Options: SAMEORIGIN — browsers use the CSP value.");
+      return issues;
+    }
+
+    function render() {
+      const list = headerList();
+      const text = formatOutput(list);
+      outEl.textContent = text;
+      const issues = audit();
+      const enabledDirs = readDirectives().filter(d => d.on).length;
+      statsEl.innerHTML = [
+        ["Directives", enabledDirs],
+        ["Headers", list.length],
+        ["Policy length", cspString().length + " B"],
+        ["Warnings", issues.length]
+      ].map(([l, v]) => `<div class="stat"><div class="stat-value">${v}</div><div class="stat-label">${l}</div></div>`).join("");
+      auditEl.innerHTML = issues.length
+        ? `<span class="status-err">${issues.length} improvement${issues.length > 1 ? "s" : ""} suggested:</span><ul style="margin:8px 0 0 18px">${issues.map(i => `<li>${esc(i)}</li>`).join("")}</ul>`
+        : `<span class="status-ok">No issues detected — this policy follows current hardening guidance.</span>`;
+    }
+
+    dWrap.addEventListener("input", render);
+    dWrap.addEventListener("change", render);
+    permsWrap.addEventListener("change", render);
+    ["#nonce-on", "#strict-dynamic", "#hsts-on", "#hsts-sub", "#hsts-pre", "#nosniff"].forEach(sel => $(sel).addEventListener("change", render));
+    ["#hsts-age", "#report-uri", "#xfo", "#referrer"].forEach(sel => $(sel).addEventListener("input", render));
+    $("#xfo").addEventListener("change", render);
+    $("#referrer").addEventListener("change", render);
+
+    presetsEl.addEventListener("click", e => {
+      const b = e.target.closest("button[data-p]");
+      if (b) applyPreset(+b.dataset.p);
+    });
+    formatsEl.addEventListener("click", e => {
+      const b = e.target.closest("button[data-f]");
+      if (!b) return;
+      FORMAT = b.dataset.f;
+      formatsEl.querySelectorAll("button").forEach(x => x.classList.toggle("active", x === b));
+      render();
+    });
+    $("#regen").addEventListener("click", () => { newNonce(); render(); });
+
+    $("#copy-btn").addEventListener("click", e => window.DFCopy(outEl.textContent, e.currentTarget));
+    $("#download").addEventListener("click", () => {
+      const name = FORMAT === "nginx" ? "security-headers.nginx.conf" : FORMAT === "caddy" ? "Caddyfile.snippet" : "_headers";
+      const url = URL.createObjectURL(new Blob([outEl.textContent + "\n"], { type: "text/plain" }));
+      const a = document.createElement("a");
+      a.href = url; a.download = name; a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    });
+
+    newNonce();
+    renderRows();
+    render();
+  </script>
+</body>
+</html>

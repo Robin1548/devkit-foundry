@@ -291,6 +291,20 @@
         "security"
       ],
       "createdAt": "2026-11-29"
+    },
+    {
+      "slug": "csp-security-header-builder",
+      "title": "Content-Security-Policy (CSP) & Security Headers Generator",
+      "description": "Build strict CSP, HSTS, X-Frame-Options, and Permissions-Policy HTTP response headers ready for Nginx, Caddy, or Cloudflare.",
+      "category": "Security",
+      "tags": [
+        "security",
+        "csp",
+        "http",
+        "web",
+        "seo"
+      ],
+      "createdAt": "2026-11-29"
     }
   ]
 }

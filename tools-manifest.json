@@ -453,6 +453,19 @@
         "ai"
       ],
       "createdAt": "2026-11-29"
+    },
+    {
+      "slug": "og-meta-tags-preview-builder",
+      "title": "Open Graph, Twitter Card & JSON-LD Meta Tag Generator",
+      "description": "Preview social share cards and generate copy-ready Open Graph, Twitter Card, and Schema.org JSON-LD markup.",
+      "category": "Web",
+      "tags": [
+        "seo",
+        "web",
+        "meta",
+        "json"
+      ],
+      "createdAt": "2026-11-29"
     }
   ]
 }

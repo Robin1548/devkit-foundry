@@ -1,0 +1,438 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Open Graph, Twitter Card &amp; JSON-LD Meta Tag Generator — DevKit Foundry</title>
+  <meta name="description" content="Preview social share cards and generate copy-ready Open Graph, Twitter Card, and Schema.org JSON-LD markup." />
+  <link rel="canonical" href="https://tools.robinapi.top/tools/og-meta-tags-preview-builder.html" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="DevKit Foundry" />
+  <meta property="og:title" content="Open Graph, Twitter Card &amp; JSON-LD Meta Tag Generator — DevKit Foundry" />
+  <meta property="og:description" content="Preview social share cards and generate copy-ready Open Graph, Twitter Card, and Schema.org JSON-LD markup." />
+  <meta property="og:url" content="https://tools.robinapi.top/tools/og-meta-tags-preview-builder.html" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="stylesheet" href="../assets/style.css" />
+  <script defer src="../assets/shared.js"></script>
+  <script type="application/ld+json">
+  {"@context":"https://schema.org","@type":"WebApplication","name":"Open Graph, Twitter Card & JSON-LD Meta Tag Generator","description":"Preview social share cards and generate copy-ready Open Graph, Twitter Card, and Schema.org JSON-LD markup.","url":"https://tools.robinapi.top/tools/og-meta-tags-preview-builder.html","applicationCategory":"WebApplication","operatingSystem":"Any","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}
+  </script>
+  <style>
+    .panel h2 { margin: 0; font-size: 15px; letter-spacing: -0.01em; }
+    .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; }
+    .field { display: flex; flex-direction: column; min-width: 0; }
+    .field.wide { grid-column: 1 / -1; }
+    .hint { display: flex; justify-content: space-between; gap: 8px; font-size: 11.5px; color: var(--text-3); margin-top: 5px; }
+    .status-warn { color: var(--warn); }
+    .pv-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(275px, 1fr)); gap: 14px; }
+    .pv { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 12px; min-width: 0; }
+    .pv-label { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.07em; color: var(--text-3); margin-bottom: 8px; font-family: var(--font-mono); }
+    .pv-img { position: relative; aspect-ratio: 1.91 / 1; background: linear-gradient(135deg, #4f46e5, #0891b2); overflow: hidden; }
+    .pv-img img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: none; }
+    .pv-ph { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 10px; color: #fff; font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.03em; opacity: 0.9; }
+    .g-card { background: #fff; border-radius: 8px; padding: 14px 16px; color: #202124; font-family: Arial, Helvetica, sans-serif; overflow: hidden; }
+    .g-top { display: flex; gap: 9px; align-items: center; margin-bottom: 8px; min-width: 0; }
+    .g-fav { width: 26px; height: 26px; border-radius: 50%; background: #e8f0fe; color: #1a73e8; display: grid; place-items: center; font-weight: 700; font-size: 13px; flex: none; }
+    .g-site { font-size: 12px; line-height: 1.25; color: #202124; font-weight: 500; }
+    .g-url { font-size: 12px; color: #4d5156; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .g-title { font-size: 18px; line-height: 1.3; color: #1a0dab; margin-bottom: 3px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word; }
+    .g-desc { font-size: 13px; line-height: 1.45; color: #4d5156; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word; }
+    .x-card { background: #000; border: 1px solid #2f3336; border-radius: 12px; padding: 14px; color: #e7e9ea; font-family: -apple-system, "Segoe UI", Arial, sans-serif; }
+    .x-top { display: flex; gap: 10px; align-items: flex-start; }
+    .x-av { width: 38px; height: 38px; border-radius: 50%; background: linear-gradient(135deg, #6366f1, #0ea5e9); display: grid; place-items: center; font-weight: 700; color: #fff; flex: none; font-size: 16px; }
+    .x-name { font-size: 14px; font-weight: 700; line-height: 1.25; }
+    .x-check { color: #1d9bf0; font-size: 12px; }
+    .x-handle { font-size: 13px; color: #71767b; }
+    .x-text { font-size: 14px; line-height: 1.4; margin: 8px 0 10px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word; }
+    .x-embed { border: 1px solid #2f3336; border-radius: 12px; overflow: hidden; display: grid; grid-template-columns: 1fr 118px; }
+    .x-embed .pv-img { aspect-ratio: 1 / 1; order: 2; border-left: 1px solid #2f3336; }
+    .x-embed .x-meta { padding: 10px 12px; min-width: 0; display: flex; flex-direction: column; gap: 2px; justify-content: center; }
+    .x-embed.big { grid-template-columns: 1fr; }
+    .x-embed.big .pv-img { order: -1; aspect-ratio: 1.91 / 1; border-left: 0; border-bottom: 1px solid #2f3336; }
+    .x-domain, .x-title, .x-desc { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .x-domain { font-size: 12px; color: #71767b; }
+    .x-title { font-size: 13px; font-weight: 600; color: #e7e9ea; }
+    .x-desc { font-size: 12px; color: #71767b; }
+    .fb-card { background: #fff; border: 1px solid #dddfe2; border-radius: 8px; overflow: hidden; color: #1c1e21; font-family: Helvetica, Arial, sans-serif; }
+    .fb-body { padding: 10px 12px; }
+    .fb-domain { font-size: 11px; text-transform: uppercase; letter-spacing: 0.03em; color: #606770; margin-bottom: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .fb-title { font-size: 16px; font-weight: 600; line-height: 1.25; margin-bottom: 2px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word; }
+    .fb-desc { font-size: 13px; color: #606770; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word; }
+    .checks { display: grid; gap: 6px; font-size: 12.5px; color: var(--text-2); }
+    .check { display: flex; gap: 8px; align-items: flex-start; }
+    .dot { width: 7px; height: 7px; border-radius: 50%; margin-top: 6px; flex: none; background: var(--text-3); }
+    .dot.ok { background: var(--ok); } .dot.warn { background: var(--warn); } .dot.err { background: var(--err); }
+    pre.code { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 14px; font-size: 12px; line-height: 1.6; overflow: auto; max-height: 360px; white-space: pre; margin: 0; }
+    .tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+    .out-meta { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: 11.5px; color: var(--text-3); margin-top: 8px; }
+    @media (max-width: 520px) { .x-embed { grid-template-columns: 1fr 96px; } }
+  </style>
+</head>
+<body>
+  <header id="site-header" class="topbar"></header>
+  <main class="container">
+    <section class="hero">
+      <span class="badge" style="margin-bottom:12px">Web · SEO</span>
+      <h1>Open Graph, Twitter Card &amp; JSON-LD Generator</h1>
+      <p>Fill in your page details, preview the link on Google, X, and Facebook, then copy production-ready meta tags and Schema.org JSON-LD.</p>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <h2>1 · Page details</h2>
+        <div style="display:flex;gap:8px">
+          <button id="load-sample" class="btn" type="button">Load sample</button>
+          <button id="clear-form" class="btn" type="button">Clear</button>
+        </div>
+      </div>
+      <div class="form-grid">
+        <div class="field wide">
+          <label class="label" for="f-title">Page title</label>
+          <input id="f-title" class="input" type="text" autocomplete="off" placeholder="A clear, click-worthy headline" />
+          <div class="hint"><span>Recommended 50–60 characters</span><span id="title-count" class="mono">0/60</span></div>
+        </div>
+        <div class="field wide">
+          <label class="label" for="f-desc">Meta description</label>
+          <textarea id="f-desc" rows="2" placeholder="One or two sentences that explain the page and give people a reason to click."></textarea>
+          <div class="hint"><span>Recommended 110–160 characters</span><span id="desc-count" class="mono">0/160</span></div>
+        </div>
+        <div class="field wide">
+          <label class="label" for="f-url">Canonical URL</label>
+          <input id="f-url" class="input mono" type="text" autocomplete="off" placeholder="https://example.com/page" />
+        </div>
+        <div class="field wide">
+          <label class="label" for="f-image">Social image URL (1200 × 630)</label>
+          <input id="f-image" class="input mono" type="text" autocomplete="off" placeholder="https://example.com/og-cover.png" />
+        </div>
+        <div class="field">
+          <label class="label" for="f-site">Site name</label>
+          <input id="f-site" class="input" type="text" autocomplete="off" placeholder="Your brand" />
+        </div>
+        <div class="field">
+          <label class="label" for="f-handle">X / Twitter handle</label>
+          <input id="f-handle" class="input mono" type="text" autocomplete="off" placeholder="yourhandle" />
+        </div>
+        <div class="field">
+          <label class="label" for="f-author">Author (optional)</label>
+          <input id="f-author" class="input" type="text" autocomplete="off" placeholder="Jane Doe" />
+        </div>
+        <div class="field">
+          <label class="label" for="f-type">Open Graph type</label>
+          <select id="f-type">
+            <option value="website">website</option>
+            <option value="article">article</option>
+            <option value="product">product</option>
+            <option value="profile">profile</option>
+          </select>
+        </div>
+        <div class="field">
+          <label class="label" for="f-card">Twitter card type</label>
+          <select id="f-card">
+            <option value="summary_large_image">summary_large_image</option>
+            <option value="summary">summary</option>
+          </select>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <h2>2 · Live share previews</h2>
+        <span class="badge">updates as you type</span>
+      </div>
+      <div class="pv-grid">
+        <div class="pv">
+          <div class="pv-label">Google search</div>
+          <div class="g-card">
+            <div class="g-top">
+              <span class="g-fav" id="g-fav">D</span>
+              <div style="min-width:0">
+                <div class="g-site" id="g-site">DevKit Foundry</div>
+                <div class="g-url" id="g-url">example.com</div>
+              </div>
+            </div>
+            <div class="g-title" id="g-title">Page title</div>
+            <div class="g-desc" id="g-desc">Meta description</div>
+          </div>
+        </div>
+        <div class="pv">
+          <div class="pv-label">X / Twitter card</div>
+          <div class="x-card">
+            <div class="x-top">
+              <span class="x-av" id="x-av">D</span>
+              <div style="min-width:0">
+                <div class="x-name"><span id="x-name">DevKit Foundry</span> <span class="x-check">✓</span></div>
+                <div class="x-handle" id="x-handle">@yoursite · now</div>
+              </div>
+            </div>
+            <div class="x-text" id="x-text">Description text</div>
+            <div class="x-embed" id="x-embed">
+              <div class="x-meta">
+                <div class="x-domain" id="x-domain">example.com</div>
+                <div class="x-title" id="x-title">Page title</div>
+                <div class="x-desc" id="x-desc">Meta description</div>
+              </div>
+              <div class="pv-img"><img id="x-img" alt="" /><span class="pv-ph" id="x-ph">1200 × 630</span></div>
+            </div>
+          </div>
+        </div>
+        <div class="pv">
+          <div class="pv-label">Facebook / LinkedIn</div>
+          <div class="fb-card">
+            <div class="pv-img"><img id="fb-img" alt="" /><span class="pv-ph" id="fb-ph">1200 × 630 OG image</span></div>
+            <div class="fb-body">
+              <div class="fb-domain" id="fb-domain">EXAMPLE.COM</div>
+              <div class="fb-title" id="fb-title">Page title</div>
+              <div class="fb-desc" id="fb-desc">Meta description</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="pv-label" style="margin:16px 0 8px">Readiness checks</div>
+      <div class="checks" id="checks"></div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <h2>3 · Copy-ready markup</h2>
+        <div class="tabs" id="tabs">
+          <button class="chip active" type="button" data-tab="html">HTML meta tags</button>
+          <button class="chip" type="button" data-tab="json">JSON-LD</button>
+          <button id="copy-out" class="btn btn-primary" type="button">Copy meta tags</button>
+        </div>
+      </div>
+      <pre class="code mono" id="code-out"></pre>
+      <div class="out-meta"><span id="out-stats"></span></div>
+    </section>
+
+    <section id="affiliate-slot" class="affiliate-slot" data-tags="seo,web,meta,json"></section>
+
+    <section class="faq">
+      <details open>
+        <summary>What image size should I use for Open Graph and Twitter cards?</summary>
+        <p>Use a 1200 × 630 px image (1.91:1, under 5 MB) for large cards. Keep text away from the edges — X crops <em>summary</em> cards to a square, and some feeds use 2:1.</p>
+      </details>
+      <details>
+        <summary>Do I need Open Graph, Twitter Card, and JSON-LD tags all at once?</summary>
+        <p>They serve different consumers. Open Graph drives previews on Facebook, LinkedIn, Slack, and Discord; Twitter Card tags control layout and attribution on X (which falls back to OG). JSON-LD does not affect social previews — it helps search engines understand the page, so keep it consistent with visible content.</p>
+      </details>
+    </section>
+  </main>
+  <footer id="site-footer"></footer>
+
+  <script>
+    const SAMPLE = {
+      title: "Open Graph & Twitter Card Meta Tag Generator",
+      desc: "Preview social share cards and generate copy-ready Open Graph, Twitter Card, and Schema.org JSON-LD markup in one click.",
+      url: "https://tools.robinapi.top/tools/og-meta-tags-preview-builder.html",
+      image: "https://tools.robinapi.top/assets/og-cover.png",
+      site: "DevKit Foundry",
+      handle: "devkitfoundry",
+      author: "DevKit Foundry",
+      type: "website",
+      card: "summary_large_image"
+    };
+    const FIELDS = ["f-title", "f-desc", "f-url", "f-image", "f-site", "f-handle", "f-author", "f-type", "f-card"];
+    const el = id => document.getElementById(id);
+    let tab = "html";
+
+    function esc(s) {
+      return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+    function normalizeUrl(raw) {
+      let u = (raw || "").trim();
+      if (!u) return "";
+      if (!/^[a-z][a-z0-9+.-]*:/i.test(u)) u = "https://" + u;
+      try { return new URL(u).href; } catch { return ""; }
+    }
+    function host(u) {
+      try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return ""; }
+    }
+    function origin(u) {
+      try { return new URL(u).origin; } catch { return ""; }
+    }
+    function pathText(u) {
+      try {
+        const x = new URL(u);
+        const p = x.pathname.split("/").filter(Boolean).slice(0, 2).join(" › ");
+        return x.hostname.replace(/^www\./, "") + (p ? " › " + p : "");
+      } catch { return ""; }
+    }
+    function gather() {
+      return {
+        title: el("f-title").value.replace(/\s+/g, " ").trim(),
+        desc: el("f-desc").value.replace(/\s+/g, " ").trim(),
+        url: normalizeUrl(el("f-url").value),
+        image: normalizeUrl(el("f-image").value),
+        site: el("f-site").value.trim(),
+        handle: el("f-handle").value.trim().replace(/^@+/, ""),
+        author: el("f-author").value.trim(),
+        type: el("f-type").value,
+        card: el("f-card").value
+      };
+    }
+    function setImage(img, ph, url, label) {
+      if (url) {
+        img.style.display = "block";
+        ph.style.display = "none";
+        img.onerror = () => { img.style.display = "none"; ph.style.display = "flex"; ph.textContent = label; };
+        if (img.getAttribute("src") !== url) img.src = url;
+      } else {
+        img.removeAttribute("src");
+        img.style.display = "none";
+        ph.style.display = "flex";
+        ph.textContent = label;
+      }
+    }
+    function meter(node, len, max) {
+      node.textContent = len + "/" + max;
+      node.className = "mono " + (len === 0 ? "" : len > max ? "status-warn" : "status-ok");
+    }
+    function renderPreviews(d) {
+      const title = d.title || "Untitled page";
+      const desc = d.desc || "Add a meta description to control how this page appears in search and social previews.";
+      const h = host(d.url);
+      const site = d.site || h || "Your site";
+      const letter = site.charAt(0).toUpperCase() || "D";
+
+      el("g-title").textContent = title;
+      el("g-desc").textContent = desc;
+      el("g-site").textContent = site;
+      el("g-url").textContent = pathText(d.url) || "example.com";
+      el("g-fav").textContent = letter;
+
+      el("x-av").textContent = letter;
+      el("x-name").textContent = site;
+      el("x-handle").textContent = "@" + (d.handle || "yoursite") + " · now";
+      el("x-text").textContent = desc;
+      el("x-domain").textContent = h || "example.com";
+      el("x-title").textContent = title;
+      el("x-desc").textContent = desc;
+      el("x-embed").className = "x-embed" + (d.card === "summary_large_image" ? " big" : "");
+
+      el("fb-domain").textContent = (h || "example.com").toUpperCase();
+      el("fb-title").textContent = title;
+      el("fb-desc").textContent = desc;
+
+      setImage(el("x-img"), el("x-ph"), d.image, d.card === "summary" ? "1:1 crop" : "1200 × 630");
+      setImage(el("fb-img"), el("fb-ph"), d.image, "1200 × 630 OG image");
+    }
+    function buildHtml(d) {
+      const h = host(d.url);
+      const site = d.site || h;
+      const alt = (d.title ? d.title + " cover image" : "Cover image");
+      const L = [];
+      L.push("<!-- Primary -->");
+      if (d.title) L.push('<title>' + esc(d.title) + "</title>");
+      if (d.desc) L.push('<meta name="description" content="' + esc(d.desc) + '" />');
+      if (d.url) L.push('<link rel="canonical" href="' + esc(d.url) + '" />');
+      L.push("", "<!-- Open Graph -->");
+      L.push('<meta property="og:type" content="' + esc(d.type) + '" />');
+      if (site) L.push('<meta property="og:site_name" content="' + esc(site) + '" />');
+      if (d.title) L.push('<meta property="og:title" content="' + esc(d.title) + '" />');
+      if (d.desc) L.push('<meta property="og:description" content="' + esc(d.desc) + '" />');
+      if (d.url) L.push('<meta property="og:url" content="' + esc(d.url) + '" />');
+      if (d.image) {
+        L.push('<meta property="og:image" content="' + esc(d.image) + '" />');
+        L.push('<meta property="og:image:alt" content="' + esc(alt) + '" />');
+      }
+      L.push('<meta property="og:locale" content="en_US" />');
+      L.push("", "<!-- Twitter Card -->");
+      L.push('<meta name="twitter:card" content="' + esc(d.card) + '" />');
+      if (d.handle) {
+        L.push('<meta name="twitter:site" content="@' + esc(d.handle) + '" />');
+        L.push('<meta name="twitter:creator" content="@' + esc(d.handle) + '" />');
+      }
+      if (d.title) L.push('<meta name="twitter:title" content="' + esc(d.title) + '" />');
+      if (d.desc) L.push('<meta name="twitter:description" content="' + esc(d.desc) + '" />');
+      if (d.image) {
+        L.push('<meta name="twitter:image" content="' + esc(d.image) + '" />');
+        L.push('<meta name="twitter:image:alt" content="' + esc(alt) + '" />');
+      }
+      return L.join("\n");
+    }
+    function buildJson(d) {
+      const h = host(d.url);
+      const site = d.site || h;
+      const o = { "@context": "https://schema.org", "@type": d.type === "article" ? "Article" : "WebPage" };
+      if (d.type === "article") o.headline = d.title || undefined;
+      else o.name = d.title || undefined;
+      if (d.desc) o.description = d.desc;
+      if (d.url) o.url = d.url;
+      if (d.image) o.image = d.image;
+      o.inLanguage = "en";
+      if (d.author) o.author = { "@type": "Person", "name": d.author };
+      if (d.type === "article" && site) o.publisher = { "@type": "Organization", "name": site };
+      if (site) o.isPartOf = { "@type": "WebSite", "name": site, "url": d.url ? origin(d.url) : undefined };
+      return JSON.stringify(o, null, 2);
+    }
+    function renderChecks(d) {
+      const rows = [];
+      const t = d.title.length, q = d.desc.length;
+      if (!t) rows.push(["err", "A page title is required for og:title and twitter:title."]);
+      else if (t > 60) rows.push(["warn", "Title is " + t + " characters — search and social cards may truncate after ~60."]);
+      else rows.push(["ok", "Title length (" + t + ") fits the 60-character sweet spot."]);
+      if (!q) rows.push(["err", "A meta description is required for a useful share card."]);
+      else if (q > 160) rows.push(["warn", "Description is " + q + " characters — keep it under 160 to avoid truncation."]);
+      else if (q < 50) rows.push(["warn", "Description is short (" + q + " chars); aim for 110–160 characters."]);
+      else rows.push(["ok", "Description length (" + q + ") is within the 160-character limit."]);
+      if (!d.url) rows.push(["warn", "Add a canonical URL so og:url and the JSON-LD url property are filled."]);
+      if (!d.image) rows.push(["warn", "Add an image URL — posts without og:image render as plain text links."]);
+      else if (!/^https:\/\//i.test(d.image)) rows.push(["warn", "Use an absolute HTTPS image URL for reliable crawler fetching."]);
+      if (!d.handle) rows.push(["warn", "No X handle set — twitter:site and twitter:creator will be omitted."]);
+      el("checks").innerHTML = rows.slice(0, 6).map(r =>
+        '<div class="check"><span class="dot ' + r[0] + '"></span><span>' + esc(r[1]) + "</span></div>"
+      ).join("");
+    }
+    function renderOutput(d) {
+      const html = buildHtml(d);
+      const json = buildJson(d);
+      const out = el("code-out");
+      out.textContent = tab === "html" ? html : json;
+      el("copy-out").textContent = tab === "html" ? "Copy meta tags" : "Copy JSON-LD";
+      const metaCount = (html.match(/<meta\b/g) || []).length;
+      el("out-stats").textContent = tab === "html"
+        ? metaCount + " meta tags · " + html.length + " chars"
+        : "application/ld+json · " + json.length + " chars";
+    }
+    function render() {
+      const d = gather();
+      meter(el("title-count"), d.title.length, 60);
+      meter(el("desc-count"), d.desc.length, 160);
+      renderPreviews(d);
+      renderChecks(d);
+      renderOutput(d);
+    }
+    function fill(values) {
+      el("f-title").value = values.title || "";
+      el("f-desc").value = values.desc || "";
+      el("f-url").value = values.url || "";
+      el("f-image").value = values.image || "";
+      el("f-site").value = values.site || "";
+      el("f-handle").value = values.handle || "";
+      el("f-author").value = values.author || "";
+      el("f-type").value = values.type || "website";
+      el("f-card").value = values.card || "summary_large_image";
+    }
+
+    FIELDS.forEach(id => {
+      el(id).addEventListener("input", render);
+      el(id).addEventListener("change", render);
+    });
+    el("load-sample").addEventListener("click", () => { fill(SAMPLE); render(); });
+    el("clear-form").addEventListener("click", () => { fill({}); render(); el("f-title").focus(); });
+    el("tabs").addEventListener("click", e => {
+      const btn = e.target.closest("button[data-tab]");
+      if (!btn) return;
+      tab = btn.dataset.tab;
+      el("tabs").querySelectorAll("button[data-tab]").forEach(b => b.classList.toggle("active", b === btn));
+      renderOutput(gather());
+    });
+    el("copy-out").addEventListener("click", e => window.DFCopy(el("code-out").textContent, e.currentTarget));
+
+    fill(SAMPLE);
+    render();
+  </script>
+</body>
+</html>

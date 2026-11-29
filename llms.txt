@@ -29,3 +29,4 @@
 - [Webhook HMAC-SHA256 Signature Generator & Verifier](https://tools.robinapi.top/tools/webhook-hmac-signature-tester.html) (Security): Verify GitHub, Stripe, and custom webhook HMAC-SHA256 / SHA512 signatures using Web Crypto API completely offline.
 - [OpenSSH ~/.ssh/config Host & ProxyJump Builder](https://tools.robinapi.top/tools/ssh-config-host-generator.html) (DevOps): Create clean SSH config blocks with IdentityFile, ProxyJump bastion hops, LocalForward tunnels, and keepalive defaults.
 - [Side-by-Side Text, Code & JSON Diff Checker](https://tools.robinapi.top/tools/text-json-side-by-side-diff.html) (Data): Compare two text snippets or normalized JSON objects line-by-line with added/removed highlights in your browser.
+- [Cron Expression Explainer & Next 10 Execution Times](https://tools.robinapi.top/tools/cron-expression-next-runs.html) (DevOps): Decode 5-field POSIX cron schedules into plain English and preview exact upcoming UTC and local run timestamps.

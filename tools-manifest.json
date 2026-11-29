@@ -345,6 +345,19 @@
         "web"
       ],
       "createdAt": "2026-11-29"
+    },
+    {
+      "slug": "cron-expression-next-runs",
+      "title": "Cron Expression Explainer & Next 10 Execution Times",
+      "description": "Decode 5-field POSIX cron schedules into plain English and preview exact upcoming UTC and local run timestamps.",
+      "category": "DevOps",
+      "tags": [
+        "cron",
+        "devops",
+        "linux",
+        "infra"
+      ],
+      "createdAt": "2026-11-29"
     }
   ]
 }

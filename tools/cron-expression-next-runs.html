@@ -1,0 +1,404 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Cron Expression Explainer &amp; Next 10 Execution Times — DevKit Foundry</title>
+  <meta name="description" content="Decode 5-field POSIX cron schedules into plain English and preview exact upcoming UTC and local run timestamps." />
+  <link rel="stylesheet" href="../assets/style.css" />
+  <script defer src="../assets/shared.js"></script>
+  <link rel="canonical" href="https://tools.robinapi.top/tools/cron-expression-next-runs.html" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="DevKit Foundry" />
+  <meta property="og:title" content="Cron Expression Explainer &amp; Next 10 Execution Times — DevKit Foundry" />
+  <meta property="og:description" content="Decode 5-field POSIX cron schedules into plain English and preview exact upcoming UTC and local run timestamps." />
+  <meta property="og:url" content="https://tools.robinapi.top/tools/cron-expression-next-runs.html" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="Cron Expression Explainer &amp; Next 10 Execution Times — DevKit Foundry" />
+  <meta name="twitter:description" content="Decode 5-field POSIX cron schedules into plain English and preview exact upcoming UTC and local run timestamps." />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "Cron Expression Explainer & Next 10 Execution Times",
+    "url": "https://tools.robinapi.top/tools/cron-expression-next-runs.html",
+    "description": "Decode 5-field POSIX cron schedules into plain English and preview exact upcoming UTC and local run timestamps.",
+    "applicationCategory": "DeveloperApplication",
+    "operatingSystem": "Any",
+    "browserRequirements": "Requires JavaScript",
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+    "featureList": [
+      "Plain-English cron explanation",
+      "Next 10 execution timestamps in UTC and local time",
+      "Per-field validation with ranges, steps and lists",
+      "Copyable run schedule report"
+    ]
+  }
+  </script>
+</head>
+<body>
+  <header id="site-header" class="topbar"></header>
+  <main class="container">
+    <section class="hero">
+      <span class="badge">DevOps · Scheduling</span>
+      <h1>Cron Expression Explainer &amp; Next 10 Runs</h1>
+      <p>Paste a 5-field POSIX cron expression to read it in plain English and see the exact next ten execution times in your local timezone and UTC — all computed in your browser.</p>
+    </section>
+
+    <section class="panel">
+      <label class="label" for="cron-input">Cron expression (minute hour day-of-month month day-of-week)</label>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <input id="cron-input" class="input mono" style="flex:1;min-width:220px;font-size:18px" value="*/15 9-17 * * 1-5" spellcheck="false" autocomplete="off" />
+        <button id="copy-report" class="btn btn-primary" type="button">Copy report</button>
+      </div>
+      <div class="chip-row" style="margin-top:12px" id="presets"></div>
+
+      <div id="cron-status" style="margin-top:16px;font-size:14px"></div>
+
+      <div id="cron-desc" style="margin-top:12px;padding:14px 16px;border:1px solid var(--border,#2a2f3a);border-radius:10px;font-size:15px;line-height:1.5"></div>
+
+      <div id="field-grid" class="stat-grid" style="margin-top:14px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))"></div>
+
+      <h2 style="font-size:15px;margin:22px 0 4px">Next 10 executions</h2>
+      <p id="tz-note" style="font-size:12.5px;color:var(--text-3);margin:0"></p>
+      <div id="next-runs" style="margin-top:10px;border:1px solid var(--border,#2a2f3a);border-radius:10px;overflow:hidden"></div>
+    </section>
+
+    <section id="affiliate-slot" class="affiliate-slot" data-tags="cron,devops,linux,infra"></section>
+
+    <section class="faq">
+      <details open>
+        <summary>Which cron syntax and day-of-week rule are supported?</summary>
+        <p>Standard 5-field POSIX syntax: wildcards (<code>*</code>), steps (<code>*/15</code>, <code>0-30/5</code>), ranges (<code>1-5</code>), lists (<code>0,30</code>) and names (<code>JAN-DEC</code>, <code>SUN-SAT</code>). Both 0 and 7 mean Sunday. When both day-of-month and day-of-week are restricted, a day matches if <em>either</em> field matches — exactly as POSIX cron behaves.</p>
+      </details>
+      <details>
+        <summary>Why are both local and UTC timestamps shown?</summary>
+        <p>Servers usually run cron in UTC while you reason about schedules in your own zone. Each upcoming run is listed twice: first in your browser's local timezone, then in UTC. Daylight-saving shifts are applied automatically, so a 09:00 job can appear as 08:00 or 10:00 UTC across the year.</p>
+      </details>
+    </section>
+  </main>
+  <footer id="site-footer"></footer>
+
+  <script>
+    (function () {
+      "use strict";
+
+      var MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+      var MONTH_ALIAS = { JAN: 1, FEB: 2, MAR: 3, APR: 4, MAY: 5, JUN: 6, JUL: 7, AUG: 8, SEP: 9, OCT: 10, NOV: 11, DEC: 12 };
+      var DOW_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+      var DOW_FULL = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+      var DOW_ALIAS = { SUN: 0, MON: 1, TUE: 2, WED: 3, THU: 4, FRI: 5, SAT: 6 };
+      var MAX_RUNS = 10;
+
+      var PRESETS = [
+        { label: "Every 15 min", expr: "*/15 * * * *" },
+        { label: "Hourly at :00", expr: "0 * * * *" },
+        { label: "Daily 03:00", expr: "0 3 * * *" },
+        { label: "Weekdays 09:00", expr: "0 9 * * 1-5" },
+        { label: "Business hours", expr: "*/15 9-17 * * 1-5" },
+        { label: "Weekly Sun 00:00", expr: "0 0 * * 0" },
+        { label: "Monthly 1st", expr: "0 0 1 * *" },
+        { label: "Quarter start", expr: "30 6 1 1,4,7,10 *" }
+      ];
+
+      var input = document.getElementById("cron-input");
+      var statusEl = document.getElementById("cron-status");
+      var descEl = document.getElementById("cron-desc");
+      var gridEl = document.getElementById("field-grid");
+      var runsEl = document.getElementById("next-runs");
+      var tzEl = document.getElementById("tz-note");
+      var copyBtn = document.getElementById("copy-report");
+      var presetsEl = document.getElementById("presets");
+
+      var lastReport = "";
+      var TZ = "local time";
+      try { TZ = Intl.DateTimeFormat().resolvedOptions().timeZone || "local time"; } catch (e) { /* ignore */ }
+      tzEl.textContent = "Local times use your browser timezone (" + TZ + "); UTC times are shown alongside every run.";
+
+      presetsEl.innerHTML = PRESETS.map(function (p) {
+        return '<button class="chip" type="button" data-expr="' + p.expr + '">' + p.label + "</button>";
+      }).join("");
+      Array.prototype.forEach.call(presetsEl.querySelectorAll("button"), function (b) {
+        b.addEventListener("click", function () { input.value = b.dataset.expr; evaluate(); });
+      });
+
+      function pad(n) { return String(n).padStart(2, "0"); }
+      function sorted(set) { return Array.from(set).sort(function (a, b) { return a - b; }); }
+
+      function tokenValue(tok, names) {
+        if (/^\d+$/.test(tok)) return parseInt(tok, 10);
+        if (names) {
+          var up = tok.toUpperCase();
+          if (Object.prototype.hasOwnProperty.call(names, up)) return names[up];
+        }
+        return null;
+      }
+
+      function parseField(raw, min, max, names, isDow) {
+        if (typeof raw !== "string" || raw === "") return null;
+        var out = new Set();
+        var parts = raw.split(",");
+        for (var p = 0; p < parts.length; p++) {
+          var part = parts[p];
+          if (part === "") return null;
+          var segs = part.split("/");
+          if (segs.length > 2) return null;
+          var step = 1;
+          if (segs.length === 2) {
+            if (!/^\d+$/.test(segs[1])) return null;
+            step = parseInt(segs[1], 10);
+            if (step < 1) return null;
+          }
+          var head = segs[0];
+          var start, end;
+          if (head === "*") {
+            start = min; end = max;
+          } else if (head.indexOf("-") !== -1) {
+            var bits = head.split("-");
+            if (bits.length !== 2) return null;
+            var a = tokenValue(bits[0], names);
+            var b = tokenValue(bits[1], names);
+            if (a === null || b === null) return null;
+            start = a; end = b;
+          } else {
+            var v = tokenValue(head, names);
+            if (v === null) return null;
+            start = v;
+            end = segs.length === 2 ? max : v;
+          }
+          if (start < min || end > max || start > end) return null;
+          for (var i = start; i <= end; i += step) out.add(isDow && i === 7 ? 0 : i);
+        }
+        return out.size ? out : null;
+      }
+
+      function isContiguous(arr) {
+        for (var i = 1; i < arr.length; i++) if (arr[i] !== arr[i - 1] + 1) return false;
+        return arr.length > 0;
+      }
+
+      function hourPhrase(hours) {
+        if (hours.length === 1) return "hour " + pad(hours[0]);
+        if (isContiguous(hours)) return "hours " + pad(hours[0]) + " through " + pad(hours[hours.length - 1]);
+        return "hours " + hours.map(pad).join(", ");
+      }
+
+      function describeTime(mRaw, hRaw, mins, hours) {
+        var mStar = mRaw === "*", hStar = hRaw === "*";
+        var mStep = /^\*\/\d+$/.exec(mRaw);
+        var hStep = /^\*\/\d+$/.exec(hRaw);
+        if (mStar && hStar) return "Every minute";
+        if (mStep && hStar) return "Every " + mStep[0].slice(2) + " minutes";
+        if (mStar && hStep) return "Every minute of every " + hStep[0].slice(2) + " hours";
+        if (mStar) return "Every minute during " + hourPhrase(hours);
+        if (hStar) {
+          if (mins.length === 1) return "At minute " + mins[0] + " of every hour";
+          return "At minutes " + mins.join(", ") + " of every hour";
+        }
+        if (hours.length * mins.length <= 6) {
+          var stamps = [];
+          for (var h = 0; h < hours.length; h++) {
+            for (var m = 0; m < mins.length; m++) stamps.push(pad(hours[h]) + ":" + pad(mins[m]));
+          }
+          return "At " + stamps.join(", ");
+        }
+        return "At minutes " + mins.map(pad).join(", ") + " past " + hourPhrase(hours);
+      }
+
+      function describeDays(dRaw, dom, moRaw, months, wRaw, dow) {
+        var bits = [];
+        var domArr = sorted(dom);
+        if (dRaw !== "*") {
+          if (/^\*\/\d+$/.test(dRaw)) bits.push("every " + dRaw.slice(2) + " days");
+          else if (domArr.length === 1) bits.push("on day " + domArr[0] + " of the month");
+          else if (isContiguous(domArr)) bits.push("on days " + domArr[0] + " through " + domArr[domArr.length - 1] + " of the month");
+          else bits.push("on days " + domArr.join(", ") + " of the month");
+        }
+        if (moRaw !== "*") {
+          var mArr = sorted(months);
+          if (isContiguous(mArr) && mArr.length > 2) bits.push("in " + MONTHS[mArr[0] - 1] + " through " + MONTHS[mArr[mArr.length - 1] - 1]);
+          else bits.push("in " + mArr.map(function (m) { return MONTHS[m - 1]; }).join(", "));
+        }
+        if (wRaw !== "*") {
+          var dArr = sorted(dow);
+          var key = dArr.join(",");
+          if (key === "1,2,3,4,5") bits.push("on weekdays");
+          else if (key === "0,6") bits.push("on weekends");
+          else if (dArr.length === 1) bits.push("on " + DOW_FULL[dArr[0]]);
+          else if (isContiguous(dArr)) bits.push("on " + DOW_FULL[dArr[0]] + " through " + DOW_FULL[dArr[dArr.length - 1]]);
+          else bits.push("on " + dArr.map(function (d) { return DOW_FULL[d]; }).join(", "));
+        }
+        return bits;
+      }
+
+      function fieldMeaning(set, fmt) {
+        var arr = sorted(set);
+        if (arr.length > 8) return arr.length + " values (" + fmt(arr[0]) + " … " + fmt(arr[arr.length - 1]) + ")";
+        return arr.map(fmt).join(", ");
+      }
+
+      function nextRuns(sets, count) {
+        var runs = [];
+        var now = new Date();
+        var hours = sorted(sets.hour);
+        var mins = sorted(sets.minute);
+        var domRestricted = sets.domRaw !== "*";
+        var dowRestricted = sets.dowRaw !== "*";
+        var cursor = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12, 0, 0, 0);
+        var guard = 366 * 9;
+        for (var d = 0; d < guard && runs.length < count; d++) {
+          var y = cursor.getFullYear(), mo = cursor.getMonth() + 1, day = cursor.getDate(), wd = cursor.getDay();
+          var domOk = sets.dom.has(day), dowOk = sets.dow.has(wd);
+          var dayOk = (domRestricted && dowRestricted) ? (domOk || dowOk) : (domOk && dowOk);
+          if (sets.month.has(mo) && dayOk) {
+            for (var hi = 0; hi < hours.length && runs.length < count; hi++) {
+              for (var mi = 0; mi < mins.length && runs.length < count; mi++) {
+                var dt = new Date(y, mo - 1, day, hours[hi], mins[mi], 0, 0);
+                if (dt.getFullYear() !== y || dt.getMonth() !== mo - 1 || dt.getDate() !== day ||
+                    dt.getHours() !== hours[hi] || dt.getMinutes() !== mins[mi]) continue;
+                if (dt.getTime() <= now.getTime()) continue;
+                runs.push(dt);
+              }
+            }
+          }
+          cursor.setDate(cursor.getDate() + 1);
+        }
+        return runs;
+      }
+
+      function fmtLocal(d) {
+        return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) + " " +
+          pad(d.getHours()) + ":" + pad(d.getMinutes()) + " " + DOW_SHORT[d.getDay()];
+      }
+      function fmtUTC(d) { return d.toISOString().slice(0, 16).replace("T", " ") + " UTC"; }
+
+      function relTime(dt, now) {
+        var s = Math.round((dt.getTime() - now.getTime()) / 1000);
+        var days = Math.floor(s / 86400); s -= days * 86400;
+        var hrs = Math.floor(s / 3600); s -= hrs * 3600;
+        var mins = Math.floor(s / 60);
+        var bits = [];
+        if (days) bits.push(days + "d");
+        if (hrs) bits.push(hrs + "h");
+        if (mins) bits.push(mins + "m");
+        return "in " + (bits.length ? bits.join(" ") : "<1m");
+      }
+
+      function fail(msg) {
+        statusEl.innerHTML = '<span class="status-err">' + msg + "</span>";
+        descEl.textContent = "—";
+        gridEl.innerHTML = "";
+        runsEl.innerHTML = "";
+        lastReport = "";
+      }
+
+      function evaluate() {
+        var raw = input.value.trim().replace(/\s+/g, " ").toLowerCase();
+        if (!raw) { fail("Enter a cron expression to decode."); return; }
+        if (raw.charAt(0) === "@") {
+          var macro = { "@yearly": "0 0 1 1 *", "@annually": "0 0 1 1 *", "@monthly": "0 0 1 * *", "@weekly": "0 0 * * 0", "@daily": "0 0 * * *", "@midnight": "0 0 * * *", "@hourly": "0 * * * *" }[raw];
+          if (!macro) { fail("Unknown shortcut \"" + raw + "\". Use 5 fields or @hourly, @daily, @weekly, @monthly, @yearly."); return; }
+          raw = macro;
+        }
+        var parts = raw.split(" ");
+        if (parts.length !== 5) {
+          fail("Invalid format: expected exactly 5 space-separated fields, found " + parts.length + ".");
+          return;
+        }
+
+        var minute = parseField(parts[0], 0, 59, null, false);
+        var hour = parseField(parts[1], 0, 23, null, false);
+        var dom = parseField(parts[2], 1, 31, null, false);
+        var month = parseField(parts[3], 1, 12, MONTH_ALIAS, false);
+        var dow = parseField(parts[4], 0, 7, DOW_ALIAS, true);
+
+        var checks = [
+          ["minute", parts[0], minute],
+          ["hour", parts[1], hour],
+          ["day-of-month", parts[2], dom],
+          ["month", parts[3], month],
+          ["day-of-week", parts[4], dow]
+        ];
+        for (var c = 0; c < checks.length; c++) {
+          if (!checks[c][2]) {
+            fail('Invalid ' + checks[c][0] + ' field "' + checks[c][1] + '". Use * , - / lists, or names like JAN or MON.');
+            return;
+          }
+        }
+
+        var minsArr = sorted(minute), hoursArr = sorted(hour);
+        var bits = describeDays(parts[2], dom, parts[3], month, parts[4], dow);
+        var sentence = describeTime(parts[0], parts[1], minsArr, hoursArr);
+        if (bits.length) sentence += ", " + bits.join(" ");
+        var ambiguous = parts[2] !== "*" && parts[4] !== "*";
+        var note = ambiguous ? " Day-of-month and day-of-week are both restricted, so a day matches when either field matches (POSIX rule)." : "";
+
+        descEl.innerHTML = "<strong>" + sentence + ".</strong>" +
+          '<span style="display:block;margin-top:6px;font-size:12.5px;color:var(--text-3)">' +
+          "Runs in the server's timezone; timestamps below are converted for you." + note + "</span>";
+
+        var meanings = [
+          ["Minute", parts[0], fieldMeaning(minute, pad)],
+          ["Hour", parts[1], fieldMeaning(hour, pad)],
+          ["Day of month", parts[2], fieldMeaning(dom, String)],
+          ["Month", parts[3], fieldMeaning(month, function (m) { return MONTHS[m - 1].slice(0, 3); })],
+          ["Day of week", parts[4], fieldMeaning(dow, function (d) { return DOW_SHORT[d]; })]
+        ];
+        gridEl.innerHTML = meanings.map(function (m) {
+          return '<div class="stat"><div class="stat-label">' + m[0] + '</div>' +
+            '<div class="mono" style="font-size:13.5px;font-weight:600">' + m[1] + "</div>" +
+            '<div style="font-size:11.5px;color:var(--text-3);margin-top:4px">' + m[2] + "</div></div>";
+        }).join("");
+
+        var runs = nextRuns({ minute: minute, hour: hour, dom: dom, month: month, dow: dow, domRaw: parts[2], dowRaw: parts[4] }, MAX_RUNS);
+        var now = new Date();
+
+        if (!runs.length) {
+          statusEl.innerHTML = '<span class="status-err">Valid syntax, but no execution was found within the next 9 years — this schedule can never fire (for example 31 February).</span>';
+          runsEl.innerHTML = "";
+          lastReport = raw + "\n" + sentence + "\nNo upcoming executions found.";
+          return;
+        }
+
+        statusEl.innerHTML = '<span class="status-ok">Valid 5-field cron expression.</span> Showing the next ' + runs.length + " execution" + (runs.length === 1 ? "" : "s") + ".";
+
+        runsEl.innerHTML = runs.map(function (d, i) {
+          return '<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:baseline;padding:9px 12px' +
+            (i ? ";border-top:1px solid var(--border,#2a2f3a)" : "") + '">' +
+            '<span class="mono" style="font-size:11.5px;color:var(--text-3);min-width:20px">' + pad(i + 1) + "</span>" +
+            '<span class="mono" style="font-size:13.5px;font-weight:600;flex:1;min-width:170px">' + fmtLocal(d) + "</span>" +
+            '<span class="mono" style="font-size:12px;color:var(--text-3);min-width:140px">' + fmtUTC(d) + "</span>" +
+            '<span style="font-size:11.5px;color:var(--text-3);min-width:70px;text-align:right">' + relTime(d, now) + "</span>" +
+            "</div>";
+        }).join("");
+
+        lastReport = [
+          "Cron: " + raw,
+          "Meaning: " + sentence + ".",
+          "Timezone: " + TZ + " (UTC shown too)",
+          "",
+          "Next " + runs.length + " runs:"
+        ].concat(runs.map(function (d, i) {
+          return " " + pad(i + 1) + ". " + fmtLocal(d) + "  |  " + fmtUTC(d);
+        })).join("\n");
+      }
+
+      copyBtn.addEventListener("click", function () {
+        if (!lastReport) return;
+        if (typeof window.DFCopy === "function") {
+          window.DFCopy(lastReport, copyBtn);
+        } else if (navigator.clipboard) {
+          navigator.clipboard.writeText(lastReport).then(function () {
+            copyBtn.textContent = "Copied!";
+            setTimeout(function () { copyBtn.textContent = "Copy report"; }, 1200);
+          });
+        }
+      });
+
+      input.addEventListener("input", evaluate);
+      input.addEventListener("change", evaluate);
+      evaluate();
+    })();
+  </script>
+</body>
+</html>

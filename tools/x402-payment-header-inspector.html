@@ -1,0 +1,452 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>x402 Payment Header &amp; HTTP 402 Requirement Inspector — DevKit Foundry</title>
+  <meta name="description" content="Decode and validate Base64 x402 X-PAYMENT / X-PAYMENT-RESPONSE headers, Base USDC atomic amounts, and EIP-3009 authorization fields offline." />
+  <link rel="stylesheet" href="../assets/style.css" />
+  <script defer src="../assets/shared.js"></script>
+  <link rel="canonical" href="https://tools.robinapi.top/tools/x402-payment-header-inspector.html" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="DevKit Foundry" />
+  <meta property="og:title" content="x402 Payment Header &amp; HTTP 402 Requirement Inspector — DevKit Foundry" />
+  <meta property="og:description" content="Offline inspector for x402 X-PAYMENT payloads, HTTP 402 accepts requirements, EIP-3009 authorizations and Base USDC atomic amounts." />
+  <meta property="og:url" content="https://tools.robinapi.top/tools/x402-payment-header-inspector.html" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="x402 Payment Header &amp; HTTP 402 Requirement Inspector" />
+  <meta name="twitter:description" content="Decode Base64 x402 headers, validate EIP-3009 fields and convert Base USDC atomic amounts — 100% in your browser." />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "x402 Payment Header & HTTP 402 Requirement Inspector",
+    "url": "https://tools.robinapi.top/tools/x402-payment-header-inspector.html",
+    "description": "Decode and validate Base64 x402 X-PAYMENT / X-PAYMENT-RESPONSE headers, Base USDC atomic amounts, and EIP-3009 authorization fields offline.",
+    "applicationCategory": "DeveloperApplication",
+    "operatingSystem": "Any",
+    "browserRequirements": "Requires JavaScript",
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+  }
+  </script>
+</head>
+<body>
+  <header id="site-header" class="topbar"></header>
+  <main class="container">
+    <section class="hero">
+      <span class="badge">Web3 · x402</span>
+      <h1>x402 Payment Header &amp; 402 Requirement Inspector</h1>
+      <p>Paste an <code>X-PAYMENT</code> / <code>X-PAYMENT-RESPONSE</code> header or an HTTP 402 <code>accepts</code> body. Everything is decoded, validated and converted locally — no network calls, no keys.</p>
+    </section>
+
+    <section class="panel">
+      <label class="label" for="hdr">Header value, 402 body, or raw JSON</label>
+      <textarea id="hdr" class="input mono" rows="7" spellcheck="false" style="width:100%;resize:vertical;font-size:13px;line-height:1.5"></textarea>
+      <div class="chip-row" style="margin-top:12px">
+        <button class="chip" type="button" data-sample="payment">X-PAYMENT sample</button>
+        <button class="chip" type="button" data-sample="response">X-PAYMENT-RESPONSE sample</button>
+        <button class="chip" type="button" data-sample="requirement">402 requirements sample</button>
+        <button class="chip" type="button" id="clear-btn">Clear</button>
+        <button class="chip" type="button" id="copy-header">Copy input</button>
+        <button class="chip" type="button" id="copy-json">Copy decoded JSON</button>
+      </div>
+      <p style="color:var(--text-3);font-size:12px;margin:10px 0 0">
+        Accepts standard or URL-safe Base64, a full <code>X-PAYMENT: …</code> header line, or plain JSON. Decoded bytes never leave this tab.
+      </p>
+
+      <div id="hdr-status" style="margin-top:16px;font-size:14px"></div>
+      <div id="hdr-stats" class="stat-grid"></div>
+    </section>
+
+    <section class="panel">
+      <h2 style="font-size:16px;margin:0 0 4px">Validation checks</h2>
+      <p style="color:var(--text-2);font-size:13px;margin:0 0 8px">Structural and semantic rules for x402 v1/v2 payloads on Base.</p>
+      <div id="hdr-checks" style="font-size:13px"></div>
+    </section>
+
+    <section class="panel">
+      <h2 style="font-size:16px;margin:0 0 4px">Decoded payload</h2>
+      <pre id="hdr-json" class="mono" style="margin:10px 0 0;padding:14px;background:var(--surface-2);border:1px solid var(--border);border-radius:10px;font-size:12.5px;line-height:1.6;overflow:auto;max-height:420px;white-space:pre-wrap;word-break:break-word;color:var(--text)"></pre>
+    </section>
+
+    <section class="panel">
+      <h2 style="font-size:16px;margin:0 0 4px">USDC atomic ↔ decimal converter</h2>
+      <p style="color:var(--text-2);font-size:13px;margin:0 0 12px">Base USDC has 6 decimals: 1 USDC = 1,000,000 atomic units. Works with BigInt, so 18-decimal-sized values never lose precision.</p>
+      <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end">
+        <div style="flex:1;min-width:180px">
+          <label class="label" for="atomic-in">Atomic units</label>
+          <input id="atomic-in" class="input mono" style="width:100%" value="250000" inputmode="numeric" />
+        </div>
+        <div style="flex:1;min-width:180px">
+          <label class="label" for="usd-in">USDC</label>
+          <input id="usd-in" class="input mono" style="width:100%" value="0.25" inputmode="decimal" />
+        </div>
+      </div>
+      <div id="conv-note" style="margin-top:10px;font-size:12.5px;color:var(--text-3)"></div>
+    </section>
+
+    <section id="affiliate-slot" class="affiliate-slot" data-tags="x402,web3,usdc,base,api"></section>
+
+    <section class="faq">
+      <details open>
+        <summary>What exactly is inside an x402 X-PAYMENT header?</summary>
+        <p>It is Base64-encoded JSON with an <code>x402Version</code>, a <code>scheme</code> (usually <code>exact</code>), a <code>network</code> (<code>base</code>, <code>base-sepolia</code>, or CAIP-2 like <code>eip155:8453</code>) and a <code>payload</code>. For exact EVM payments the payload holds an EIP-3009 <code>authorization</code> — <code>from</code>, <code>to</code>, <code>value</code>, <code>validAfter</code>, <code>validBefore</code>, <code>nonce</code> — plus the payer's 65-byte <code>signature</code>. The facilitator submits it on-chain with <code>transferWithAuthorization</code>.</p>
+      </details>
+      <details>
+        <summary>Why do amounts look huge, and how do validAfter / validBefore work?</summary>
+        <p>USDC on Base uses 6 decimals, so <code>value: "250000"</code> means 0.25 USDC — that is an atomic amount, not dollars. <code>validAfter</code> and <code>validBefore</code> are UNIX seconds bounding when the signed authorization may be settled: before <code>validAfter</code> the transfer reverts as not-yet-valid, after <code>validBefore</code> it is expired. Each authorization also carries a random 32-byte <code>nonce</code> so it can only be used once.</p>
+      </details>
+    </section>
+  </main>
+  <footer id="site-footer"></footer>
+
+  <script>
+  (function () {
+    "use strict";
+
+    var $ = function (id) { return document.getElementById(id); };
+    var hdrEl = $("hdr"), statusEl = $("hdr-status"), statsEl = $("hdr-stats"), checksEl = $("hdr-checks"), jsonEl = $("hdr-json");
+    var USDC = "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913";
+    var NETWORKS = {
+      "base": "Base mainnet · 8453",
+      "base-sepolia": "Base Sepolia · 84532",
+      "eip155:8453": "Base mainnet · 8453",
+      "eip155:84532": "Base Sepolia · 84532"
+    };
+    var lastJson = "";
+
+    function nowSec() { return Math.floor(Date.now() / 1000); }
+    function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]; }); }
+    function sh(s, head) {
+      s = String(s == null ? "" : s);
+      head = head || 10;
+      return s.length > head + 8 ? s.slice(0, head) + "…" + s.slice(-6) : s;
+    }
+    function isAddr(v) { return typeof v === "string" && /^0x[0-9a-fA-F]{40}$/.test(v); }
+    function isHex(v, bytes) { return typeof v === "string" && new RegExp("^0x[0-9a-fA-F]{" + bytes * 2 + "}$").test(v); }
+
+    function b64decode(str) {
+      var s = String(str).replace(/\s+/g, "").replace(/-/g, "+").replace(/_/g, "/").replace(/=+$/, "");
+      if (!s || !/^[A-Za-z0-9+/]+$/.test(s)) throw new Error("bad base64 alphabet");
+      while (s.length % 4) s += "=";
+      var bin = atob(s);
+      var bytes = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return new TextDecoder("utf-8").decode(bytes);
+    }
+    function b64encode(obj) { return btoa(JSON.stringify(obj)); }
+
+    function usdcFromAtomic(atomic) {
+      var s = String(atomic);
+      if (!/^\d+$/.test(s)) return null;
+      var v = BigInt(s);
+      var whole = (v / 1000000n).toString();
+      var frac = (v % 1000000n).toString().padStart(6, "0").replace(/0+$/, "");
+      return whole + (frac ? "." + frac : "");
+    }
+    function atomicFromUsdc(dec) {
+      var m = /^(\d+)(?:\.(\d{0,6}))?$/.exec(String(dec).trim().replace(/,/g, ""));
+      if (!m) return null;
+      var frac = (m[2] || "").padEnd(6, "0");
+      return (BigInt(m[1]) * 1000000n + BigInt(frac || "0")).toString();
+    }
+    function fmtTime(sec) {
+      var d = new Date(Number(sec) * 1000);
+      if (!isFinite(d.getTime())) return "invalid date";
+      return d.toISOString().replace("T", " ").slice(0, 19) + " UTC";
+    }
+    function relTime(sec) {
+      var delta = Number(sec) - nowSec();
+      var a = Math.abs(delta);
+      var txt = a >= 86400 ? Math.floor(a / 86400) + "d " + Math.floor((a % 86400) / 3600) + "h"
+        : a >= 3600 ? Math.floor(a / 3600) + "h " + Math.floor((a % 3600) / 60) + "m"
+        : a >= 60 ? Math.floor(a / 60) + "m " + (a % 60) + "s"
+        : a + "s";
+      return delta >= 0 ? "in " + txt : txt + " ago";
+    }
+    function chk(ok, label, detail) { return { ok: ok, label: label, detail: detail || "" }; }
+
+    function addrCheck(v, label) {
+      if (!v) return chk(false, label, "missing");
+      if (!isAddr(v)) return chk(false, label, "not a 20-byte hex address: " + sh(v));
+      return chk(true, label, sh(v));
+    }
+    function versionCheck(o) {
+      var v = o.x402Version;
+      return chk(Number.isInteger(v) && v > 0, "x402Version", Number.isInteger(v) ? "v" + v : "missing or not an integer");
+    }
+    function networkCheck(o) {
+      var raw = o.network;
+      var friendly = NETWORKS[raw];
+      if (!raw) return chk(false, "Network", "missing");
+      if (!friendly) return chk(null, "Network", "unrecognized network id: " + sh(raw, 24));
+      return chk(true, "Network", friendly);
+    }
+    function schemeCheck(o) {
+      if (!o.scheme) return chk(false, "Scheme", "missing");
+      if (o.scheme !== "exact") return chk(null, "Scheme", String(o.scheme) + " (only 'exact' is fully inspected)");
+      return chk(true, "Scheme", "exact");
+    }
+    function amountCheck(value, label) {
+      var s = value == null ? "" : String(value);
+      if (!/^\d+$/.test(s)) return { check: chk(false, label, "missing or not an unsigned integer"), atomic: null, usd: null };
+      var usd = usdcFromAtomic(s);
+      var positive = /[1-9]/.test(s);
+      return {
+        check: chk(positive, label, positive ? s + " atomic = " + usd + " USDC" : "amount is zero"),
+        atomic: s, usd: usd
+      };
+    }
+
+    /* ---------- views ---------- */
+
+    function paymentView(o) {
+      var p = (o.payload && typeof o.payload === "object") ? o.payload : {};
+      var a = (p.authorization && typeof p.authorization === "object") ? p.authorization : {};
+      var checks = [], stats = [];
+      var amt = amountCheck(a.value, "value (atomic USDC)");
+
+      checks.push(versionCheck(o), schemeCheck(o), networkCheck(o));
+      checks.push(addrCheck(a.from, "Payer address (from)"));
+      checks.push(addrCheck(a.to, "Payee address (to)"));
+      checks.push(amt.check);
+
+      if (isHex(a.nonce, 32)) checks.push(chk(true, "Nonce", "32-byte EIP-3009 nonce"));
+      else checks.push(chk(false, "Nonce", a.nonce ? "expected 0x + 64 hex chars" : "missing"));
+
+      if (isHex(p.signature, 65)) checks.push(chk(true, "Signature", "65-byte r‖s‖v signature"));
+      else if (isHex(p.signature, 64)) checks.push(chk(null, "Signature", "64-byte signature (missing v byte)"));
+      else checks.push(chk(false, "Signature", p.signature ? "expected 0x + 130 hex chars" : "missing"));
+
+      var vb = a.validBefore == null ? null : Number(a.validBefore);
+      var va = a.validAfter == null ? null : Number(a.validAfter);
+      if (vb === null || !isFinite(vb)) checks.push(chk(false, "validBefore", "missing or not a UNIX timestamp"));
+      else checks.push(chk(vb > nowSec(), "validBefore (expiry)", fmtTime(vb) + (vb > nowSec() ? " · " + relTime(vb) : " · expired")));
+      if (va === null || !isFinite(va)) checks.push(chk(false, "validAfter", "missing or not a UNIX timestamp"));
+      else checks.push(chk(va <= nowSec(), "validAfter (start)", va === 0 ? "0 · immediately valid" : fmtTime(va) + (va <= nowSec() ? " · active" : " · not yet valid")));
+
+      stats.push({ label: "Amount", value: amt.usd != null ? amt.usd + " USDC" : "—" });
+      stats.push({ label: "Atomic value", value: amt.atomic || "—" });
+      stats.push({ label: "Network", value: NETWORKS[o.network] || (o.network || "—") });
+      stats.push({ label: "Scheme", value: o.scheme || "—" });
+      stats.push({ label: "Payer", value: a.from ? sh(a.from) : "—" });
+      stats.push({ label: "Payee", value: a.to ? sh(a.to) : "—" });
+      stats.push({ label: "Expires", value: vb && isFinite(vb) ? relTime(vb) : "—" });
+      stats.push({ label: "Nonce", value: a.nonce ? sh(a.nonce) : "—" });
+
+      return { title: "X-PAYMENT · payment payload", checks: checks, stats: stats };
+    }
+
+    function requirementView(o) {
+      var accepts = Array.isArray(o.accepts) ? o.accepts : [];
+      var acc = accepts[0] && typeof accepts[0] === "object" ? accepts[0] : {};
+      var checks = [], stats = [];
+      var amt = amountCheck(acc.maxAmountRequired, "maxAmountRequired (atomic USDC)");
+
+      checks.push(versionCheck(o));
+      checks.push(chk(accepts.length > 0, "accepts[] entries", accepts.length + " option" + (accepts.length === 1 ? "" : "s")));
+      checks.push(schemeCheck(acc));
+      checks.push(networkCheck(acc));
+      checks.push(addrCheck(acc.payTo, "Payee address (payTo)"));
+      checks.push(amt.check);
+
+      if (acc.asset == null) checks.push(chk(null, "Asset", "no asset field — assumes native USDC"));
+      else if (String(acc.asset).toLowerCase() === USDC) checks.push(chk(true, "Asset", "canonical Base USDC (" + sh(acc.asset) + ")"));
+      else if (isAddr(acc.asset)) checks.push(chk(null, "Asset", "valid address but not Base USDC: " + sh(acc.asset)));
+      else checks.push(chk(false, "Asset", "not a 20-byte hex address"));
+
+      if (!acc.resource) checks.push(chk(null, "resource", "not specified"));
+      else {
+        var okUrl = false;
+        try { var u = new URL(String(acc.resource)); okUrl = u.protocol === "http:" || u.protocol === "https:"; } catch (e) { okUrl = false; }
+        checks.push(chk(okUrl, "resource URL", okUrl ? String(acc.resource) : "not an absolute http(s) URL"));
+      }
+
+      var to = Number(acc.maxTimeoutSeconds);
+      checks.push(chk(isFinite(to) && to > 0, "maxTimeoutSeconds", isFinite(to) && to > 0 ? to + "s to settle" : "missing or not a positive number"));
+
+      stats.push({ label: "Price per call", value: amt.usd != null ? amt.usd + " USDC" : "—" });
+      stats.push({ label: "Atomic value", value: amt.atomic || "—" });
+      stats.push({ label: "Network", value: NETWORKS[acc.network] || (acc.network || "—") });
+      stats.push({ label: "Scheme", value: acc.scheme || "—" });
+      stats.push({ label: "Payee", value: acc.payTo ? sh(acc.payTo) : "—" });
+      stats.push({ label: "Timeout", value: isFinite(to) && to > 0 ? to + "s" : "—" });
+      stats.push({ label: "MIME type", value: acc.mimeType || "—" });
+      stats.push({ label: "Options", value: String(accepts.length) });
+
+      return { title: "HTTP 402 · payment requirements", checks: checks, stats: stats };
+    }
+
+    function responseView(o) {
+      var tx = o.transaction || o.txHash || o.tx;
+      var checks = [], stats = [];
+      if (typeof o.success === "boolean") checks.push(chk(o.success, "success", o.success ? "settlement reported successful" : "facilitator reported failure"));
+      else checks.push(chk(false, "success", "missing boolean"));
+      if (isHex(tx, 32)) checks.push(chk(true, "transaction", "32-byte tx hash: " + sh(tx)));
+      else checks.push(chk(false, "transaction", tx ? "expected 0x + 64 hex chars" : "missing"));
+      checks.push(networkCheck(o));
+      checks.push(addrCheck(o.payer, "Payer address (payer)"));
+
+      stats.push({ label: "Result", value: o.success === true ? "settled" : o.success === false ? "failed" : "—" });
+      stats.push({ label: "Transaction", value: tx ? sh(tx) : "—" });
+      stats.push({ label: "Network", value: NETWORKS[o.network] || (o.network || "—") });
+      stats.push({ label: "Payer", value: o.payer ? sh(o.payer) : "—" });
+
+      return { title: "X-PAYMENT-RESPONSE · settlement receipt", checks: checks, stats: stats };
+    }
+
+    /* ---------- render ---------- */
+
+    function fail(msg, decodedText) {
+      statusEl.innerHTML = '<span class="status-err">' + esc(msg) + "</span>";
+      statsEl.innerHTML = "";
+      checksEl.innerHTML = "";
+      lastJson = "";
+      jsonEl.textContent = decodedText ? decodedText.slice(0, 8000) : "";
+    }
+
+    function render(view, obj) {
+      var bad = view.checks.filter(function (c) { return c.ok === false; }).length;
+      var warn = view.checks.filter(function (c) { return c.ok === null; }).length;
+      var good = view.checks.filter(function (c) { return c.ok === true; }).length;
+
+      var head = bad
+        ? '<span class="status-err">' + bad + " blocking issue" + (bad === 1 ? "" : "s") + "</span>"
+        : '<span class="status-ok">All structural checks passed</span>';
+      statusEl.innerHTML = head + ' <span style="color:var(--text-3)">· ' + esc(view.title) + " · " + good + " ok, " + warn + " warning" + (warn === 1 ? "" : "s") + "</span>";
+
+      statsEl.innerHTML = view.stats.map(function (s) {
+        return '<div class="stat"><div class="stat-label">' + esc(s.label) + '</div><div class="stat-value" style="font-size:16px;word-break:break-all">' + esc(s.value) + "</div></div>";
+      }).join("");
+
+      checksEl.innerHTML = view.checks.map(function (c) {
+        var color = c.ok === true ? "var(--ok)" : c.ok === false ? "var(--err)" : "var(--warn)";
+        var mark = c.ok === true ? "✓" : c.ok === false ? "✗" : "!";
+        return '<div style="display:flex;gap:10px;padding:7px 0;border-bottom:1px solid var(--border)">' +
+          '<span style="color:' + color + ';font-family:var(--font-mono);width:14px;flex:none">' + mark + "</span>" +
+          '<span style="color:var(--text-2)"><strong style="color:var(--text);font-weight:600">' + esc(c.label) + "</strong>" +
+          (c.detail ? " — " + esc(c.detail) : "") + "</span></div>";
+      }).join("");
+
+      lastJson = JSON.stringify(obj, null, 2);
+      jsonEl.textContent = lastJson;
+    }
+
+    function analyze() {
+      var raw = hdrEl.value.trim();
+      if (!raw) { fail("Paste a header value, a 402 body, or raw JSON to inspect."); return; }
+
+      var body = raw.replace(/^[A-Za-z][A-Za-z0-9-]{2,40}:\s*/, "").trim();
+      var text = body;
+      if (!/^[{[]/.test(body)) {
+        try { text = b64decode(body); }
+        catch (e) { fail("Not valid Base64. Paste the raw X-PAYMENT value, a full header line, or plain JSON."); return; }
+      }
+
+      var obj;
+      try { obj = JSON.parse(text); }
+      catch (e) { fail("Decoded bytes are not valid JSON.", text); return; }
+      if (obj === null || typeof obj !== "object" || Array.isArray(obj)) { fail("Decoded JSON must be an object.", text); return; }
+
+      if (Array.isArray(obj.accepts)) render(requirementView(obj), obj);
+      else if (obj.payload && typeof obj.payload === "object") render(paymentView(obj), obj);
+      else if ("success" in obj || "transaction" in obj || "txHash" in obj) render(responseView(obj), obj);
+      else fail("Unrecognized shape: expected an x402 payment payload (payload/authorization), a 402 accepts[] body, or a settlement response.", text);
+    }
+
+    /* ---------- samples ---------- */
+
+    function samplePayment() {
+      return {
+        x402Version: 1,
+        scheme: "exact",
+        network: "base",
+        payload: {
+          signature: "0x" + "9f".repeat(32) + "1c".repeat(32) + "1b",
+          authorization: {
+            from: "0x8f3c2d5e6a1b4c7d9e0f2a3b5c6d7e8f90123456",
+            to: "0x2b7a297fe9000d9bee6cf1a93aa1fd690a07912f",
+            value: "250000",
+            validAfter: String(nowSec() - 120),
+            validBefore: String(nowSec() + 3600),
+            nonce: "0x" + "7d".repeat(32)
+          }
+        }
+      };
+    }
+    function sampleResponse() {
+      return {
+        success: true,
+        transaction: "0x" + "3c".repeat(32),
+        network: "base",
+        payer: "0x8f3c2d5e6a1b4c7d9e0f2a3b5c6d7e8f90123456"
+      };
+    }
+    function sampleRequirement() {
+      return {
+        x402Version: 1,
+        accepts: [{
+          scheme: "exact",
+          network: "base",
+          maxAmountRequired: "10000",
+          resource: "https://api.robinapi.top/v1/x402/market-data",
+          description: "One call to the alpha market-data endpoint",
+          mimeType: "application/json",
+          payTo: "0x2b7a297fe9000d9bee6cf1a93aa1fd690a07912f",
+          maxTimeoutSeconds: 60,
+          asset: USDC,
+          extra: { name: "USD Coin", version: "2" }
+        }]
+      };
+    }
+    var SAMPLES = { payment: samplePayment, response: sampleResponse, requirement: sampleRequirement };
+
+    /* ---------- wiring ---------- */
+
+    document.querySelectorAll("[data-sample]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        hdrEl.value = b64encode(SAMPLES[btn.dataset.sample]());
+        analyze();
+      });
+    });
+
+    $("clear-btn").addEventListener("click", function () { hdrEl.value = ""; analyze(); hdrEl.focus(); });
+    $("copy-header").addEventListener("click", function (e) { window.DFCopy(hdrEl.value.trim(), e.currentTarget); });
+    $("copy-json").addEventListener("click", function (e) {
+      window.DFCopy(lastJson || "{}", e.currentTarget);
+    });
+
+    var t = null;
+    hdrEl.addEventListener("input", function () {
+      clearTimeout(t);
+      t = setTimeout(analyze, 160);
+    });
+
+    var atomicIn = $("atomic-in"), usdIn = $("usd-in"), convNote = $("conv-note");
+    function convNoteText(atomic, usd) {
+      if (atomic == null) { convNote.textContent = "Enter an unsigned integer number of atomic units (6 decimals)."; return; }
+      convNote.textContent = atomic + " atomic units = " + usd + " USDC" +
+        "  ·  1 USDC = 1,000,000 atomic  ·  " + (BigInt(atomic) > 0n ? "≈ $" + usd + " at 1:1 peg" : "zero-value authorization");
+    }
+    atomicIn.addEventListener("input", function () {
+      var v = atomicIn.value.trim();
+      var usd = usdcFromAtomic(v);
+      if (usd == null) { convNote.textContent = "Enter an unsigned integer number of atomic units (6 decimals)."; return; }
+      usdIn.value = usd;
+      convNoteText(v, usd);
+    });
+    usdIn.addEventListener("input", function () {
+      var a = atomicFromUsdc(usdIn.value);
+      if (a == null) { convNote.textContent = "Enter a decimal amount with at most 6 decimal places."; return; }
+      atomicIn.value = a;
+      convNoteText(a, usdcFromAtomic(a));
+    });
+
+    /* ---------- boot ---------- */
+    hdrEl.value = b64encode(samplePayment());
+    analyze();
+    convNoteText("250000", "0.25");
+  })();
+  </script>
+</body>
+</html>

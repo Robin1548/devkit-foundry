@@ -194,6 +194,20 @@
         "dev"
       ],
       "createdAt": "2026-11-29"
+    },
+    {
+      "slug": "x402-payment-header-inspector",
+      "title": "x402 Payment Header & HTTP 402 Requirement Inspector",
+      "description": "Decode and validate Base64 x402 X-PAYMENT / X-PAYMENT-RESPONSE headers, Base USDC atomic amounts, and EIP-3009 authorization fields offline.",
+      "category": "Web3",
+      "tags": [
+        "x402",
+        "web3",
+        "usdc",
+        "base",
+        "api"
+      ],
+      "createdAt": "2026-11-29"
     }
   ]
 }

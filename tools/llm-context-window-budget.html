@@ -1,0 +1,684 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>LLM Context Window &amp; RAG Chunking Calculator — DevKit Foundry</title>
+  <meta name="description" content="Plan chunk size, overlap, top-K retrieval counts, and system prompt budgets for 128K to 1M context window models." />
+  <link rel="stylesheet" href="../assets/style.css" />
+  <script defer src="../assets/shared.js"></script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "LLM Context Window & RAG Chunking Calculator",
+    "description": "Plan chunk size, overlap, top-K retrieval counts, and system prompt budgets for 128K to 1M context window models.",
+    "applicationCategory": "DeveloperApplication",
+    "operatingSystem": "Any",
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+    "featureList": [
+      "Context window budget planning",
+      "RAG chunk and overlap calculations",
+      "Top-K retrieval trade-off table",
+      "Copyable context budget report"
+    ]
+  }
+  </script>
+  <style>
+    [hidden] { display: none !important; }
+    .field-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+      gap: 12px;
+    }
+    .field { display: flex; flex-direction: column; min-width: 0; }
+    .field .label { margin-bottom: 6px; }
+    .field .note { margin-top: 5px; }
+    .panel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .panel-head h2 {
+      margin: 0;
+      font-size: 16px;
+      letter-spacing: -0.015em;
+    }
+    .note { font-size: 12.5px; color: var(--text-3); }
+    .status-warn { color: var(--warn); }
+    .stat-sub {
+      font-size: 11.5px;
+      color: var(--text-3);
+      margin-top: 5px;
+      line-height: 1.35;
+    }
+    .bar-wrap { position: relative; margin-top: 14px; }
+    .bar {
+      display: flex;
+      height: 18px;
+      border-radius: 6px;
+      overflow: hidden;
+      background: var(--surface-3);
+      border: 1px solid var(--border);
+    }
+    .bar-seg { height: 100%; flex: 0 0 auto; }
+    .bar-marker {
+      position: absolute;
+      top: -5px;
+      bottom: -5px;
+      width: 2px;
+      border-radius: 2px;
+      background: var(--text);
+      pointer-events: none;
+    }
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 16px;
+      margin-top: 12px;
+      font-size: 12px;
+      color: var(--text-2);
+    }
+    .legend span { display: inline-flex; align-items: center; }
+    .legend i {
+      display: inline-block;
+      width: 9px;
+      height: 9px;
+      border-radius: 2px;
+      margin-right: 6px;
+    }
+    .table-wrap { overflow-x: auto; margin-top: 22px; }
+    .table-wrap h3 {
+      margin: 0 0 4px;
+      font-size: 14px;
+      letter-spacing: -0.01em;
+    }
+    table.budget {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    table.budget th,
+    table.budget td {
+      text-align: right;
+      padding: 8px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    table.budget th:first-child,
+    table.budget td:first-child { text-align: left; }
+    table.budget thead th {
+      color: var(--text-2);
+      font-weight: 500;
+      font-size: 12px;
+    }
+    table.budget tbody tr.current { background: var(--surface-2); font-weight: 600; }
+    .warning-list {
+      margin: 10px 0 0;
+      padding-left: 18px;
+      font-size: 12.5px;
+    }
+    .warning-list li { margin: 4px 0; color: var(--text-2); }
+    .warning-list li.status-err { color: var(--err); }
+    .warning-list li.status-warn { color: var(--warn); }
+    @media (max-width: 560px) {
+      .panel { padding: 16px; }
+    }
+  </style>
+</head>
+<body>
+  <header id="site-header" class="topbar"></header>
+  <main class="container">
+    <section class="hero">
+      <span class="badge">AI · RAG</span>
+      <h1>LLM Context Window &amp; RAG Chunking Calculator</h1>
+      <p>Size your chunks, overlap, top-K retrieval, and prompt reserves before a 128K–1M token context window overflows. Everything is calculated locally in your browser.</p>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head" style="margin-bottom:16px">
+        <h2>Budget inputs</h2>
+        <span class="badge">Live</span>
+      </div>
+      <div class="split">
+        <div>
+          <div class="field" style="margin-bottom:14px">
+            <label class="label" for="context-window">Context window (tokens)</label>
+            <input id="context-window" class="input mono" type="number" min="1000" step="1000" value="128000" />
+            <div class="chip-row" style="margin-top:8px" id="ctx-presets">
+              <button class="chip" type="button" data-ctx="128000">128K</button>
+              <button class="chip" type="button" data-ctx="200000">200K</button>
+              <button class="chip" type="button" data-ctx="256000">256K</button>
+              <button class="chip" type="button" data-ctx="512000">512K</button>
+              <button class="chip" type="button" data-ctx="1000000">1M</button>
+            </div>
+          </div>
+
+          <div class="field" style="margin-bottom:14px">
+            <label class="label" for="corpus-size">Document corpus size</label>
+            <div style="display:flex;gap:8px">
+              <input id="corpus-size" class="input mono" style="flex:1;min-width:0" type="number" min="0" step="any" value="500000" />
+              <select id="corpus-unit" class="input" style="width:118px" aria-label="Corpus size unit">
+                <option value="tokens">tokens</option>
+                <option value="chars">chars</option>
+              </select>
+            </div>
+            <div class="note" id="corpus-note"></div>
+          </div>
+
+          <div class="field" id="cpt-field" hidden style="margin-bottom:14px">
+            <label class="label" for="chars-per-token">Characters per token</label>
+            <input id="chars-per-token" class="input mono" type="number" min="1" max="10" step="0.1" value="4" />
+          </div>
+
+          <div class="field-grid">
+            <div class="field">
+              <label class="label" for="chunk-size">Chunk size (tokens)</label>
+              <input id="chunk-size" class="input mono" type="number" min="1" step="1" value="1024" />
+            </div>
+            <div class="field">
+              <label class="label" for="chunk-overlap">Overlap (tokens)</label>
+              <input id="chunk-overlap" class="input mono" type="number" min="0" step="1" value="128" />
+              <div class="note" id="overlap-note"></div>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div class="field-grid">
+            <div class="field">
+              <label class="label" for="top-k">Top-K retrieved chunks</label>
+              <input id="top-k" class="input mono" type="number" min="0" max="512" step="1" value="24" />
+            </div>
+            <div class="field">
+              <label class="label" for="safety-buffer">Safety buffer (%)</label>
+              <input id="safety-buffer" class="input mono" type="number" min="0" max="50" step="1" value="10" />
+            </div>
+            <div class="field">
+              <label class="label" for="system-tokens">System prompt (tokens)</label>
+              <input id="system-tokens" class="input mono" type="number" min="0" step="1" value="1200" />
+            </div>
+            <div class="field">
+              <label class="label" for="query-tokens">User query (tokens)</label>
+              <input id="query-tokens" class="input mono" type="number" min="0" step="1" value="250" />
+            </div>
+            <div class="field">
+              <label class="label" for="output-tokens">Reserved output (tokens)</label>
+              <input id="output-tokens" class="input mono" type="number" min="0" step="1" value="3000" />
+            </div>
+          </div>
+          <p class="note" style="margin:12px 0 0">Tip: keep 10–20% of the window as a safety buffer for tokenizer variance, tool schemas, and multi-turn history.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel" aria-live="polite">
+      <div class="panel-head">
+        <h2>Budget analysis</h2>
+        <button id="copy-plan" class="btn btn-primary" type="button">Copy plan</button>
+      </div>
+      <div id="budget-status" style="margin-top:8px;font-size:14px"></div>
+
+      <div class="bar-wrap">
+        <div class="bar" id="budget-bar" role="img" aria-label="Context window utilization"></div>
+        <span class="bar-marker" id="budget-marker"></span>
+      </div>
+      <div class="legend" id="budget-legend"></div>
+
+      <div class="stat-grid" id="budget-stats"></div>
+      <div id="budget-warnings"></div>
+
+      <div class="table-wrap">
+        <h3>Top-K trade-off</h3>
+        <p class="note" style="margin:0 0 6px">Each row assumes the current chunk size, prompt, output reserve, and safety buffer.</p>
+        <table class="budget">
+          <thead>
+            <tr>
+              <th scope="col">Top-K</th>
+              <th scope="col">Retrieved</th>
+              <th scope="col">Total load</th>
+              <th scope="col">Window used</th>
+              <th scope="col">Status</th>
+            </tr>
+          </thead>
+          <tbody id="topk-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="affiliate-slot" class="affiliate-slot" data-tags="ai,rag,llm,context,token"></section>
+
+    <section class="faq">
+      <details open>
+        <summary>How do I choose chunk size and overlap for RAG?</summary>
+        <p>Start with 500–1,000 token chunks and an overlap of 10–20% (roughly 64–200 tokens). Smaller chunks improve retrieval precision but increase chunk count and embedding cost; larger chunks preserve context but can dilute similarity scores. This calculator shows how your choices translate into token load per query.</p>
+      </details>
+      <details>
+        <summary>Why isn't top-K × chunk size the whole prompt?</summary>
+        <p>Retrieved chunks are only one part of the prompt. You must also add the system prompt, the user query, conversation history, tool schemas, and the reserved output tokens. Even a large 1M-token window can overflow once top-K, output reserves, and a safety buffer are accounted for.</p>
+      </details>
+    </section>
+  </main>
+  <footer id="site-footer"></footer>
+
+  <script>
+    (function () {
+      "use strict";
+
+      var numberFormatter = new Intl.NumberFormat("en-US");
+      var contextInput = document.getElementById("context-window");
+      var corpusInput = document.getElementById("corpus-size");
+      var corpusUnit = document.getElementById("corpus-unit");
+      var cptField = document.getElementById("cpt-field");
+      var cptInput = document.getElementById("chars-per-token");
+      var chunkInput = document.getElementById("chunk-size");
+      var overlapInput = document.getElementById("chunk-overlap");
+      var overlapNote = document.getElementById("overlap-note");
+      var corpusNote = document.getElementById("corpus-note");
+      var topKInput = document.getElementById("top-k");
+      var safetyInput = document.getElementById("safety-buffer");
+      var systemInput = document.getElementById("system-tokens");
+      var queryInput = document.getElementById("query-tokens");
+      var outputInput = document.getElementById("output-tokens");
+      var statusEl = document.getElementById("budget-status");
+      var barEl = document.getElementById("budget-bar");
+      var markerEl = document.getElementById("budget-marker");
+      var legendEl = document.getElementById("budget-legend");
+      var statsEl = document.getElementById("budget-stats");
+      var warningsEl = document.getElementById("budget-warnings");
+      var topKBody = document.getElementById("topk-body");
+      var copyButton = document.getElementById("copy-plan");
+      var ctxPresets = document.getElementById("ctx-presets");
+      var currentPlan = "";
+
+      function fmt(value) {
+        return numberFormatter.format(Math.round(Number(value) || 0));
+      }
+
+      function pct(value) {
+        var p = (Number(value) || 0) * 100;
+        return (p >= 10 ? p.toFixed(1) : p.toFixed(2)) + "%";
+      }
+
+      function readNumber(el, fallback) {
+        var value = parseFloat(el.value);
+        return Number.isFinite(value) ? value : fallback;
+      }
+
+      function clamp(value, min, max) {
+        return Math.min(max, Math.max(min, value));
+      }
+
+      function computeState() {
+        var ctx = Math.max(1000, Math.round(readNumber(contextInput, 128000)));
+        var safety = clamp(readNumber(safetyInput, 10), 0, 50);
+        var effective = Math.floor(ctx * (1 - safety / 100));
+        var unit = corpusUnit.value === "chars" ? "chars" : "tokens";
+        var charsPerToken = Math.max(1, readNumber(cptInput, 4));
+        var corpusRaw = Math.max(0, readNumber(corpusInput, 500000));
+        var corpus = Math.round(unit === "chars" ? corpusRaw / charsPerToken : corpusRaw);
+        var chunk = Math.max(1, Math.round(readNumber(chunkInput, 1024)));
+        var overlap = Math.max(0, Math.round(readNumber(overlapInput, 128)));
+        var topK = Math.max(0, Math.round(readNumber(topKInput, 24)));
+        var system = Math.max(0, Math.round(readNumber(systemInput, 1200)));
+        var query = Math.max(0, Math.round(readNumber(queryInput, 250)));
+        var output = Math.max(0, Math.round(readNumber(outputInput, 3000)));
+
+        var valid = chunk > overlap;
+        var chunks = 0;
+        if (valid && corpus > 0) {
+          chunks = corpus <= chunk ? 1 : Math.max(1, Math.ceil((corpus - overlap) / (chunk - overlap)));
+        }
+
+        var effectiveK = Math.min(topK, chunks);
+        var retrieved = effectiveK * chunk;
+        var prompt = system + query + retrieved;
+        var total = prompt + output;
+        var availableForRetrieval = effective - output - system - query;
+        var maxTopK = valid ? Math.max(0, Math.floor(availableForRetrieval / chunk)) : 0;
+        maxTopK = Math.min(maxTopK, chunks);
+        var maxChunkSize = effectiveK > 0 ? Math.floor(availableForRetrieval / effectiveK) : 0;
+        var headroom = effective - total;
+        var hardHeadroom = ctx - total;
+        var util = total / ctx;
+        var coverage = corpus > 0 ? clamp(retrieved / corpus, 0, 1) : 0;
+
+        return {
+          ctx: ctx,
+          safety: safety,
+          effective: effective,
+          unit: unit,
+          charsPerToken: charsPerToken,
+          corpusRaw: corpusRaw,
+          corpus: corpus,
+          chunk: chunk,
+          overlap: overlap,
+          chunks: chunks,
+          topK: topK,
+          effectiveK: effectiveK,
+          retrieved: retrieved,
+          system: system,
+          query: query,
+          output: output,
+          prompt: prompt,
+          total: total,
+          availableForRetrieval: availableForRetrieval,
+          maxTopK: maxTopK,
+          maxChunkSize: maxChunkSize,
+          headroom: headroom,
+          hardHeadroom: hardHeadroom,
+          util: util,
+          coverage: coverage,
+          valid: valid
+        };
+      }
+
+      function statusFor(state) {
+        if (!state.valid) {
+          return {
+            kind: "err",
+            html: "Chunk size must be greater than overlap. Increase chunk size or reduce overlap to plan a budget.",
+            plain: "Invalid chunking configuration: chunk size must be greater than overlap."
+          };
+        }
+
+        var kind = "ok";
+        var message = "Fits with " + fmt(state.headroom) + " tokens of headroom — " + pct(state.util) + " of the window used.";
+
+        if (state.total > state.ctx) {
+          kind = "err";
+          message = "Over the " + fmt(state.ctx) + "-token hard window by " + fmt(Math.abs(state.hardHeadroom)) + " tokens.";
+          if (state.maxTopK < state.topK) {
+            message += " Maximum top-K at this chunk size is " + fmt(state.maxTopK) + ".";
+          }
+          if (state.maxChunkSize > 0 && state.effectiveK > 0) {
+            message += " Chunks of about " + fmt(state.maxChunkSize) + " tokens would fit too.";
+          }
+        } else if (state.total > state.effective) {
+          kind = "warn";
+          message = "Within the hard window but over your " + state.safety + "% safety buffer by " + fmt(Math.abs(state.headroom)) + " tokens.";
+          if (state.maxTopK < state.topK) {
+            message += " Reduce top-K to " + fmt(state.maxTopK) + " to restore the buffer.";
+          }
+        } else if (state.corpus === 0) {
+          kind = "warn";
+          message = "Budget fits, but the corpus is empty — add a document size to estimate chunks and retrieval coverage.";
+        }
+
+        return {
+          kind: kind,
+          html: message,
+          plain: message
+        };
+      }
+
+      function planText(state, status, warnings) {
+        if (!state.valid) {
+          return [
+            "LLM Context Window Budget Plan",
+            "Status: invalid configuration — chunk size must be greater than overlap.",
+            "Context window: " + fmt(state.ctx) + " tokens",
+            "Chunk size: " + fmt(state.chunk) + " tokens",
+            "Overlap: " + fmt(state.overlap) + " tokens"
+          ].join("\n");
+        }
+
+        var lines = [
+          "LLM Context Window Budget Plan",
+          "--------------------------------",
+          "Context window: " + fmt(state.ctx) + " tokens",
+          "Safety buffer: " + state.safety + "% -> effective budget " + fmt(state.effective) + " tokens",
+          "Corpus: " + fmt(state.corpus) + " tokens" + (state.unit === "chars" ? " (from " + fmt(state.corpusRaw) + " characters at " + state.charsPerToken + " chars/token)" : ""),
+          "Chunking: " + fmt(state.chunk) + " tokens / " + fmt(state.overlap) + " overlap -> " + fmt(state.chunks) + " chunks",
+          "Retrieval: top-K " + fmt(state.topK) + " (effective " + fmt(state.effectiveK) + ") -> approx. " + fmt(state.retrieved) + " tokens",
+          "Prompt load: system " + fmt(state.system) + " + query " + fmt(state.query) + " + retrieved " + fmt(state.retrieved) + " = " + fmt(state.prompt) + " tokens",
+          "Output reserve: " + fmt(state.output) + " tokens",
+          "Total load: " + fmt(state.total) + " / " + fmt(state.ctx) + " tokens (" + pct(state.util) + ")",
+          "Headroom: " + (state.headroom >= 0 ? fmt(state.headroom) : "-" + fmt(Math.abs(state.headroom))) + " tokens vs effective budget",
+          "Max top-K within budget: " + fmt(state.maxTopK),
+          "Corpus coverage per query: " + pct(state.coverage),
+          "Status: " + status.plain
+        ];
+
+        if (warnings.length > 0) {
+          lines.push("");
+          lines.push("Notes:");
+          warnings.forEach(function (warning) {
+            lines.push("- " + warning.plain);
+          });
+        }
+
+        return lines.join("\n");
+      }
+
+      function statCard(label, value, sub, valueStyle) {
+        return '<div class="stat">' +
+          '<div class="stat-label">' + label + '</div>' +
+          '<div class="stat-value" style="font-size:19px;' + (valueStyle || "") + '">' + value + '</div>' +
+          '<div class="stat-sub">' + sub + '</div>' +
+          '</div>';
+      }
+
+      function renderInvalid(state) {
+        statusEl.innerHTML = '<span class="status-err">' + statusFor(state).html + '</span>';
+        barEl.innerHTML = '<span class="bar-seg" style="width:100%;background:var(--surface-3)"></span>';
+        markerEl.style.display = "none";
+        legendEl.innerHTML = '<span>Fix the chunking inputs to see the context budget.</span>';
+        barEl.setAttribute("aria-label", "Context budget unavailable because chunk size is not greater than overlap");
+
+        statsEl.innerHTML = [
+          statCard("Window utilization", "—", "waiting for valid chunking"),
+          statCard("Headroom", "—", "effective budget minus total load"),
+          statCard("Retrieved context", "—", "top-K × chunk size"),
+          statCard("Prompt load", "—", "system + query + retrieval"),
+          statCard("Total incl. output", "—", "prompt + reserved output"),
+          statCard("Max top-K that fits", "—", "at current chunk size"),
+          statCard("Chunks in corpus", "—", "chunk count is undefined"),
+          statCard("Corpus coverage", "—", "retrieved share per query")
+        ].join("");
+
+        warningsEl.innerHTML = '<ul class="warning-list">' +
+          '<li class="status-err">Chunk size (' + fmt(state.chunk) + ') must be greater than overlap (' + fmt(state.overlap) + ').</li>' +
+          '<li>Try an overlap of roughly 10–20% of the chunk size.</li>' +
+          '</ul>';
+
+        topKBody.innerHTML = '<tr><td colspan="5" style="text-align:left;color:var(--text-3)">Chunk size must exceed overlap before top-K can be evaluated.</td></tr>';
+      }
+
+      function render(state) {
+        var status = statusFor(state);
+        var warnings = [];
+
+        if (!state.valid) {
+          renderInvalid(state);
+          currentPlan = planText(state, status, warnings);
+          return;
+        }
+
+        if (state.corpus === 0) {
+          warnings.push({ kind: "warn", plain: "The corpus has zero tokens, so no chunks can be retrieved." });
+        }
+        if (state.chunks === 0 && state.corpus > 0) {
+          warnings.push({ kind: "warn", plain: "No chunks were produced — check the corpus and chunking inputs." });
+        }
+        if (state.topK > state.chunks && state.chunks > 0) {
+          warnings.push({
+            kind: "warn",
+            plain: "Requested top-K " + fmt(state.topK) + " exceeds the " + fmt(state.chunks) + " chunks in the corpus; retrieval is capped at " + fmt(state.effectiveK) + "."
+          });
+        }
+        if (state.chunk > state.ctx && state.effectiveK > 0) {
+          warnings.push({ kind: "err", plain: "A " + fmt(state.chunk) + "-token chunk cannot fit inside the " + fmt(state.ctx) + "-token context window." });
+        }
+        if (state.corpus > 0 && state.corpus <= state.chunk) {
+          warnings.push({ kind: "info", plain: "The entire corpus fits inside a single chunk; retrieval may be unnecessary." });
+        }
+        if (state.overlap / state.chunk > 0.4) {
+          warnings.push({
+            kind: "warn",
+            plain: "Overlap is " + pct(state.overlap / state.chunk) + " of chunk size — above the usual 10–20% range, which increases embedding and storage cost."
+          });
+        }
+        if (state.total > state.ctx) {
+          warnings.push({
+            kind: "err",
+            plain: "Total load exceeds the hard context window by " + fmt(Math.abs(state.hardHeadroom)) + " tokens."
+          });
+        } else if (state.total > state.effective) {
+          warnings.push({
+            kind: "warn",
+            plain: "Total load exceeds the safety buffer by " + fmt(Math.abs(state.headroom)) + " tokens but is still inside the hard window."
+          });
+        }
+        if (state.util > 0.9 && state.total <= state.effective) {
+          warnings.push({ kind: "warn", plain: "This is a tight fit: more than 90% of the window is consumed before any extra conversation turns." });
+        }
+        if (state.topK === 0) {
+          warnings.push({ kind: "info", plain: "Top-K is zero, so no retrieved context is included in the prompt." });
+        }
+
+        var statusClass = status.kind === "err" ? "status-err" : (status.kind === "warn" ? "status-warn" : "status-ok");
+        statusEl.innerHTML = '<span class="' + statusClass + '">' + status.html + '</span>';
+
+        var scale = Math.max(state.ctx, state.total, 1);
+        var segments = [
+          { label: "System prompt", tokens: state.system, color: "#818cf8" },
+          { label: "User query", tokens: state.query, color: "#22d3ee" },
+          { label: "Retrieved chunks", tokens: state.retrieved, color: "#34d399" },
+          { label: "Output reserve", tokens: state.output, color: "#fbbf24" }
+        ];
+        var free = Math.max(0, scale - state.total);
+        var barHtml = "";
+        segments.forEach(function (segment) {
+          if (segment.tokens > 0) {
+            barHtml += '<span class="bar-seg" style="width:' + (segment.tokens / scale * 100).toFixed(4) + '%;background:' + segment.color + '" title="' + segment.label + ': ' + fmt(segment.tokens) + ' tokens"></span>';
+          }
+        });
+        if (free > 0) {
+          barHtml += '<span class="bar-seg" style="width:' + (free / scale * 100).toFixed(4) + '%;background:var(--surface-3)" title="Unused context: ' + fmt(free) + ' tokens"></span>';
+        }
+        barEl.innerHTML = barHtml;
+        barEl.setAttribute("aria-label", fmt(state.total) + " of " + fmt(state.ctx) + " tokens used (" + pct(state.util) + ")");
+
+        var markerPosition = clamp(state.effective / scale * 100, 0, 100);
+        markerEl.style.left = markerPosition + "%";
+        markerEl.style.display = state.effective < scale ? "block" : "none";
+        markerEl.title = "Effective budget after " + state.safety + "% safety buffer: " + fmt(state.effective) + " tokens";
+
+        var legendHtml = segments.map(function (segment) {
+          return '<span><i style="background:' + segment.color + '"></i>' + segment.label + ' ' + fmt(segment.tokens) + '</span>';
+        }).join("");
+        legendHtml += '<span><i style="background:var(--surface-3)"></i>Free ' + fmt(free) + '</span>';
+        if (state.effective < scale) {
+          legendHtml += '<span><i style="background:var(--text);width:2px;border-radius:0"></i>Safety limit ' + fmt(state.effective) + '</span>';
+        }
+        legendEl.innerHTML = legendHtml;
+
+        var utilColor = state.total > state.ctx ? "color:var(--err)" : (state.total > state.effective ? "color:var(--warn)" : "");
+        var headroomColor = state.headroom < 0 ? "color:var(--err)" : "";
+        statsEl.innerHTML = [
+          statCard("Window utilization", pct(state.util), fmt(state.total) + " of " + fmt(state.ctx) + " tokens", utilColor),
+          statCard("Headroom", fmt(state.headroom) + " tok", state.headroom >= 0 ? "below effective budget" : "over effective budget", headroomColor),
+          statCard("Retrieved context", fmt(state.retrieved) + " tok", "top-K " + fmt(state.effectiveK) + " × " + fmt(state.chunk), ""),
+          statCard("Prompt load", fmt(state.prompt) + " tok", "system + query + retrieval", ""),
+          statCard("Total incl. output", fmt(state.total) + " tok", "incl. " + fmt(state.output) + " output reserve", utilColor),
+          statCard("Max top-K that fits", fmt(state.maxTopK), "at current chunk size", ""),
+          statCard("Chunks in corpus", fmt(state.chunks), fmt(state.chunk) + " tokens · " + fmt(state.overlap) + " overlap", ""),
+          statCard("Corpus coverage", pct(state.coverage), "share retrieved per query", "")
+        ].join("");
+
+        if (warnings.length > 0) {
+          warningsEl.innerHTML = '<ul class="warning-list">' + warnings.map(function (warning) {
+            var cls = warning.kind === "err" ? "status-err" : (warning.kind === "warn" ? "status-warn" : "");
+            return '<li class="' + cls + '">' + warning.plain + '</li>';
+          }).join("") + '</ul>';
+        } else {
+          warningsEl.innerHTML = "";
+        }
+
+        var candidates = [1, 2, 4, 6, 8, 12, 16, 24, 32, 48, 64, 96, 128, 192, 256];
+        var rows = candidates.filter(function (k) {
+          return k <= Math.max(state.chunks, state.topK) && k <= 512;
+        });
+        if (state.topK > 0 && rows.indexOf(state.topK) === -1 && state.topK <= 512) {
+          rows.push(state.topK);
+        }
+        rows = rows.filter(function (k, index, arr) { return arr.indexOf(k) === index; });
+        rows.sort(function (a, b) { return a - b; });
+        if (rows.length === 0) {
+          rows.push(Math.max(1, state.topK));
+        }
+
+        topKBody.innerHTML = rows.map(function (k) {
+          var kUsed = Math.min(k, state.chunks);
+          var rowRetrieved = kUsed * state.chunk;
+          var rowTotal = state.system + state.query + rowRetrieved + state.output;
+          var rowUtil = rowTotal / state.ctx;
+          var fitsRow = rowTotal <= state.effective;
+          var delta = rowTotal - state.effective;
+          var rowStatus = fitsRow
+            ? '<span class="status-ok">Fits</span>'
+            : '<span class="status-err">+' + fmt(delta) + ' over</span>';
+          if (state.chunks === 0) {
+            rowStatus = '<span class="status-warn">No chunks</span>';
+          } else if (k > state.chunks) {
+            rowStatus += ' <span class="note">capped</span>';
+          }
+          return '<tr' + (k === state.topK ? ' class="current"' : '') + '>' +
+            '<td>' + fmt(k) + (k === state.topK ? ' (current)' : '') + '</td>' +
+            '<td>' + fmt(rowRetrieved) + '</td>' +
+            '<td>' + fmt(rowTotal) + '</td>' +
+            '<td>' + pct(rowUtil) + '</td>' +
+            '<td>' + rowStatus + '</td>' +
+            '</tr>';
+        }).join("");
+
+        currentPlan = planText(state, status, warnings);
+      }
+
+      function updateNotes(state) {
+        if (state.unit === "chars") {
+          corpusNote.textContent = "≈ " + fmt(state.corpus) + " tokens at " + state.charsPerToken + " chars/token.";
+        } else {
+          corpusNote.textContent = "Use the chars unit if you only know character count.";
+        }
+        if (state.chunk > 0) {
+          overlapNote.textContent = fmt(state.overlap) + " tokens = " + pct(state.overlap / state.chunk) + " of chunk size.";
+        } else {
+          overlapNote.textContent = "";
+        }
+      }
+
+      function recalc() {
+        cptField.hidden = corpusUnit.value !== "chars";
+        var state = computeState();
+        updateNotes(state);
+        render(state);
+      }
+
+      ctxPresets.querySelectorAll("button[data-ctx]").forEach(function (button) {
+        button.addEventListener("click", function () {
+          contextInput.value = button.getAttribute("data-ctx");
+          recalc();
+        });
+      });
+
+      var controls = document.querySelectorAll("main input, main select");
+      controls.forEach(function (control) {
+        control.addEventListener("input", recalc);
+        control.addEventListener("change", recalc);
+      });
+
+      copyButton.addEventListener("click", function (event) {
+        if (typeof window.DFCopy === "function") {
+          window.DFCopy(currentPlan, event.currentTarget);
+        }
+      });
+
+      recalc();
+    })();
+  </script>
+</body>
+</html>

@@ -73,6 +73,20 @@
         "parser"
       ],
       "createdAt": "2026-11-29"
+    },
+    {
+      "slug": "llm-context-window-budget",
+      "title": "LLM Context Window & RAG Chunking Calculator",
+      "description": "Plan chunk size, overlap, top-K retrieval counts, and system prompt budgets for 128K to 1M context window models.",
+      "category": "AI",
+      "tags": [
+        "ai",
+        "rag",
+        "llm",
+        "context",
+        "token"
+      ],
+      "createdAt": "2026-11-29"
     }
   ]
 }
